@@ -87,10 +87,14 @@ def main():
     ap.add_argument("--override", nargs="*", default=[])
     ap.add_argument("--gains")
     ap.add_argument("--match", help="build dir of this preset's first seed: keep its film contrast, aim at its coverage (A5)")
+    ap.add_argument("--vacant", type=float, help="years vacant on top of the preset (round L; decayed = derelict + 25)")
     a = ap.parse_args()
     age, up = rp.PRESETS[a.preset]
     cfg = {"preset": a.preset, "age": age, "upkeep": up, "seed": a.seed, "grime": 0.5, "exposure": 0.6,
            "wind": 200.0, "override": {}, "gains": {}, "building": "round-7 danchi, real elevations"}
+    vac = a.vacant if a.vacant is not None else getattr(rp, "VACANT", {}).get(a.preset, 0.0)
+    if vac:
+        cfg["vacant"] = float(vac)
     if a.match:
         import json
         m = json.load(open(os.path.join(a.match, "meta.json"), encoding="utf-8"))

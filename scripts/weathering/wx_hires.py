@@ -121,6 +121,35 @@ TARN_OPACITY = 1.0          # K9: the coat is gone where metal shows (0.9 left 1
 # floor last, the face under a horizontal groove more (water runs off the lower lip); chips along the lips, a crack and
 # dirt in the floor (research member-rust-and-geometry-aware-wear.md: lips 3-8x the open face's chips, the floor
 # 0.3-0.6x, a crack along 30-60 % of the joint at Worn-Derelict, 5-15 L* darker floor).
+# round L (the user, round K, the rails at arm's length: rust "on the edges of each bar facing the outside", the metal
+# exposed before the rust builds; on the top rail "horizontal coverage along the top"): each member's coat failure is
+# placed across it by its distance from the arrises (rust outermost, then exposed steel, paint toward the middle), with
+# ragged, blister-scale boundaries; the rails' rust grows in bands from their top and bottom arrises.
+EDGE_MEMBER = True
+EDGE_MAX_M = 0.12           # members this wide or narrower take the placement (bars 16 mm, posts)
+EDGE_RAG = (0.20, 0.08)     # the boundary's raggedness, in the across rank: blister-scale bulges and fine teeth
+EDGE_RAG_M = (0.012, 0.003) # their scales along the member (m); across, a third of that
+EDGE_MARGIN_PX = 1.5        # a fresh rust margin where rust meets the exposed steel
+RAIL_BAND = True
+RAIL_MAX_M = 0.07           # a column run of steel this tall or shorter is a rail
+RAIL_RAG = 0.30             # the band's lower edge ragged by this much (in the arris rank)
+RAIL_WIDE = True            # L3: a rail is a row-run of steel wider than the members (EDGE_MAX_M), so the rail above a
+#                             bar (one tall column run with it) is rail too
+RAIL_TOPHOLD = True         # L3: the top row's loss and rust held down the top rail (the upsampling faded them within a
+#                             coarse pixel, so the band drew at a third of its depth)
+# round L (the user, round K, the walkway's groove: "give it more of a jagged or zigzag pattern ... Still straight
+# overall as a crack between seams, but locally more jagged"): the floor crack a polyline of short segments
+CRACK_SEG_M = (0.002, 0.007)    # segment lengths along the joint (m)
+CRACK_DEV_M = (0.0011, 0.0022)  # lateral deviation: per segment (std), slow drift over CRACK_DRIFT_M (std)
+CRACK_DRIFT_M = 0.06
+CRACK_MAX_M = 0.0050            # never further than this from the joint's centre line (the floor is 7 mm each side)
+CRACK_W_M = (0.00035, 0.00020)  # the line's half-width and its variation (m)
+# L3 (research roundL B1.2-B1.7): a self-affine trace: wavelength (m) and std (m) per octave; 0.6 mm per 5 mm scaling as
+# length^0.75 up to 10 mm, ^0.4 above; the long waves held to 1-3 mm per 0.1 m (the joint keeps the crack in the groove);
+# the octaves to 5 mm at 1.5x (the user: locally jagged): visible tortuosity 1.046 (1.035-1.055 over 20 seeds)
+CRACK_OCT = ((0.00125, 0.000225), (0.0025, 0.000375), (0.005, 0.00063), (0.010, 0.00071), (0.020, 0.00094),
+             (0.050, 0.00080), (0.100, 0.00100))
+CRACK_SOFT_M = 0.0040           # the offset soft-limited here (tanh), never past CRACK_MAX_M
 SURF_FINE = True
 SURF_OFF = (41.7, 23.3)     # m: the detail's offset per surface colour (x, y) x the colour
 EXTRA = {}                  # (plane, key) -> an array a build lacks (the test loops: 'surf' for a round-J build)
@@ -407,7 +436,8 @@ def load_steps(d, plane):
     out = []
     for i in range(int(z["n"])):
         rec = {"name": str(z["s%d_name" % i]), "op": str(z["s%d_op" % i])}
-        for k in ("alpha", "colour", "shift", "cavity", "bar", "halo", "conc", "peak", "age", "sheen"):
+        for k in ("alpha", "colour", "shift", "cavity", "bar", "halo", "conc", "peak", "age", "sheen",
+                  "alpha_w", "edge_l", "edge_r", "edge_u", "edge_top"):          # round L: the water part, the edges
             key = "s%d_%s" % (i, k)
             if key in z.files:
                 rec[k] = z[key].astype(F32)
@@ -490,6 +520,7 @@ def compose(d, plane, box, ppm, clean_only=False, layers=None, salt=7):
             dh = np.ones((R.H, R.W))
             sgn = np.zeros((R.H, R.W))           # > 0: below the horizontal joint's centre line
             dv = np.ones((R.H, R.W))
+            sgnv = np.zeros((R.H, R.W))          # round L: > 0 right of the vertical joint's centre line
             for o in (0, -1, 1, -2, 2):
                 yy = np.clip(iy + o, 0, j50.shape[0] - 1)
                 d_ = np.abs(R.cy - yy)[:, None] / P50 * np.ones((1, R.W))
@@ -500,8 +531,11 @@ def compose(d, plane, box, ppm, clean_only=False, layers=None, salt=7):
                 xx = np.clip(ix + o, 0, j50.shape[1] - 1)
                 d_ = np.abs(R.cx - xx)[None, :] / P50 * np.ones((R.H, 1))
                 on_ = (j50[iy][:, xx] & 2) > 0
-                dv = np.where(on_ & (d_ < dv), d_, dv)
+                updv = on_ & (d_ < dv)
+                sgnv = np.where(updv, np.sign(R.cx - xx)[None, :] * np.ones((R.H, 1)), sgnv)
+                dv = np.where(updv, d_, dv)
             dj = np.minimum(dh, dv)
+            sgn = np.where(dh <= dv, sgn, sgnv)  # round L: the side of the nearer joint line
         else:
             dv = np.abs(R.cx - np.round(R.cx))[None, :] / P50 * np.ones((R.H, 1))
             dh = np.abs(R.cy - np.round(R.cy))[:, None] / P50 * np.ones((1, R.W))
@@ -523,8 +557,11 @@ def compose(d, plane, box, ppm, clean_only=False, layers=None, salt=7):
     if not clean_only:
         st50 = R.win(z["steel"]) > 0 if "steel" in z.files else R.win(cls50) == 7
         ext = {}
+        pr50 = (R.win(z["props"]) > 0) if "props" in z.files else None          # round L: the props
+        prf = (nearest_up(pr50.astype(np.uint8), R.cy, R.cx) > 0) & ~steel if pr50 is not None else None
         A = replay(A, load_steps(d, plane), R, XX, YY, wall, cls, salt, layers=layers, rec=co["rec"],
-                   masks={"wall50": wall50, "steel50": st50, "steel": steel, "jz": jz}, extra=ext)
+                   masks={"wall50": wall50, "steel50": st50, "steel": steel, "jz": jz, "props50": pr50, "props": prf},
+                   extra=ext)
         if jz is not None:                       # round K: the groove's floor (crack, dirt) and the lips' chips
             A = groove_floor(A, d, plane, R, XX, YY, jz, ext, salt)
         if "h" in ext:                           # round J: the flakes sit a film's thickness below the paint
@@ -604,6 +641,7 @@ def groove_zones(R, jn, dv, dh, sgn, dj, prof, wall, jfull=None):
     pv = (np.sin(hrow * 39.3468 + vcol * 11.135) * 24634.6345) % 1.0
     under_w = (wall & horiz & (sgn > 0)) * np.clip(1.0 - (dj - JOINT_HALF_M) / UNDER_M, 0, 1) * (dj > JOINT_HALF_M - 0.002)
     return {"lip": lip, "floor": floor, "under": under, "under_w": under_w.astype(F32), "dj": dj, "prof": prof,
+            "sgn": sgn.astype(F32), "horiz": horiz,          # round L: the crack's side and the joint's direction
             "wall": wall.astype(F32), "pox": (17.0 * ph).astype(F32), "poy": (13.0 * pv).astype(F32)}
 
 
@@ -615,6 +653,59 @@ def groove_bias(jz):
     floor = np.clip((JOINT_HALF_M - dj) / (0.5 * JOINT_HALF_M), 0, 1)
     under = jz["under_w"] if "under_w" in jz else jz["under"].astype(F32)
     return (GROOVE_BIAS[0] * lip - GROOVE_BIAS[1] * floor + GROOVE_BIAS[2] * under) * jz["wall"]
+
+
+def crack_path(s, salt):
+    """Round L3: the crack's lateral offset from the joint's centre line at positions s along it (m), and its slope: a sum
+    of piecewise-linear octaves (CRACK_OCT: hashed normal knots every wavelength, a hashed phase per octave), soft-limited
+    at CRACK_SOFT_M and clipped to CRACK_MAX_M."""
+    if not CRACK_OCT:
+        return crack_path_l2(s, salt)
+    o = np.zeros(np.shape(s), np.float64)
+    sl = np.zeros(np.shape(s), np.float64)
+    for i, (lam, sd) in enumerate(CRACK_OCT):
+        ph = float(wd.hash01(np.array([i], np.int64), 23, salt)[0])
+        x = np.asarray(s, np.float64) / lam + ph
+        k = np.floor(x).astype(np.int64)
+        f = x - k
+        n0 = wd.norm_ppf(np.clip(wd.hash01(k, 29 + i, salt), 1e-4, 1 - 1e-4))
+        n1 = wd.norm_ppf(np.clip(wd.hash01(k + 1, 29 + i, salt), 1e-4, 1 - 1e-4))
+        o += sd * (n0 + (n1 - n0) * f)
+        sl += sd * (n1 - n0) / lam
+    th = np.tanh(o / CRACK_SOFT_M)
+    oc = np.clip(CRACK_SOFT_M * th, -CRACK_MAX_M, CRACK_MAX_M)
+    return oc.astype(F32), (sl * (1.0 - th * th)).astype(F32)
+
+
+def crack_path_l2(s, salt):
+    """Round L: the crack's lateral offset from the joint's centre line at positions s along it (m), and its slope: knots
+    every CRACK_SEG_M (uniform, hashed per joint position) with a hashed normal deviation (CRACK_DEV_M[0]) plus a slow
+    drift (CRACK_DEV_M[1] over CRACK_DRIFT_M), joined by straight segments, clipped to CRACK_MAX_M."""
+    seg = 0.5 * (CRACK_SEG_M[0] + CRACK_SEG_M[1])
+    k0 = np.floor(s / seg).astype(np.int64)
+
+    def knot(k):                                   # knot k: position jittered within its cell, offset hashed
+        u = wd.hash01(k, 7, salt)
+        pos = (k + 0.5 + (u - 0.5) * (1.0 - CRACK_SEG_M[0] / seg)) * seg
+        dev = CRACK_DEV_M[0] * wd.norm_ppf(np.clip(wd.hash01(k, 11, salt), 1e-4, 1 - 1e-4))
+        kd = np.floor(pos / CRACK_DRIFT_M).astype(np.int64)
+        fd = pos / CRACK_DRIFT_M - kd
+        d0 = wd.norm_ppf(np.clip(wd.hash01(kd, 13, salt), 1e-4, 1 - 1e-4))
+        d1 = wd.norm_ppf(np.clip(wd.hash01(kd + 1, 13, salt), 1e-4, 1 - 1e-4))
+        sm = fd * fd * (3 - 2 * fd)
+        return pos, np.clip(dev + CRACK_DEV_M[1] * (d0 + (d1 - d0) * sm), -CRACK_MAX_M, CRACK_MAX_M)
+
+    pa, oa = knot(k0 - 1)
+    pb, ob = knot(k0)
+    pc, oc = knot(k0 + 1)
+    left = s < pb                                  # between knots k0-1 and k0, or k0 and k0+1
+    p0 = np.where(left, pa, pb)
+    p1 = np.where(left, pb, pc)
+    o0 = np.where(left, oa, ob)
+    o1 = np.where(left, ob, oc)
+    f = np.clip((s - p0) / np.maximum(p1 - p0, 1e-6), 0, 1)
+    slope = (o1 - o0) / np.maximum(p1 - p0, 1e-6)
+    return (o0 + (o1 - o0) * f).astype(F32), slope.astype(F32)
 
 
 def groove_floor(A, d, plane, R, XX, YY, jz, ext, salt):
@@ -637,7 +728,15 @@ def groove_floor(A, d, plane, R, XX, YY, jz, ext, salt):
     if ck > 0:
         g = wd.hex_g(tile("crack"), XX, YY, 0.20, salt + 404, ppm_out=R.ppm)
         along = wd.norm_cdf(wd.band_g(tile("streak"), YY, XX, 0.3, salt + 405, ppm_out=R.ppm))   # breaks along the joint
-        line = (jz["dj"] < 0.35e-3 + 0.25e-3 * np.clip(g, -2, 2)) & (along < ck) & fl
+        if CRACK_SEG_M and "sgn" in jz:                 # round L: a polyline of short segments, straight overall
+            hz = jz["horiz"]
+            s_ = np.where(hz, XX, YY)                    # along the joint (m)
+            sd = jz["dj"] * np.where(jz["sgn"] != 0, jz["sgn"], 1.0)   # signed distance from its centre line
+            o, slope = crack_path(s_, salt + 407)
+            dist = np.abs(sd - o) / np.sqrt(1.0 + slope * slope)
+            line = (dist < CRACK_W_M[0] + CRACK_W_M[1] * np.clip(g, -1.5, 1.5) / 1.5) & (along < ck) & fl
+        else:
+            line = (jz["dj"] < 0.35e-3 + 0.25e-3 * np.clip(g, -2, 2)) & (along < ck) & fl
         A = np.where(line[..., None], A * 0.35, A).astype(F32)
         if ext is not None:
             ext["groove_crack"] = line
@@ -657,7 +756,7 @@ def groove_floor(A, d, plane, R, XX, YY, jz, ext, salt):
         if ext is not None:
             ext["lip_chip"] = chip
     if ext is not None:
-        ext["jz"] = {k: v for k, v in jz.items() if k in ("lip", "floor", "under", "dj", "wall")}
+        ext["jz"] = {k: v for k, v in jz.items() if k in ("lip", "floor", "under", "dj", "wall", "horiz")}   # L4: N6's path
     return A
 
 
@@ -673,6 +772,104 @@ def bar_coords(st, ppm):
     bar = st & (wid <= RUN_BAR_MAX_M * ppm) & (wid >= 2)
     t = (xs - start + 0.5) / np.maximum(wid, 1)
     return bar, t.astype(F32), wid, 0.5 * (start + end)
+
+
+def member_coords(st, ppm, max_m):
+    """Round L: as bar_coords for members up to max_m wide (bars and posts): (member, across 0-1, width px)."""
+    H, W = st.shape
+    d = np.diff(np.pad(st.astype(np.int8), ((0, 0), (1, 1))), axis=1)
+    xs = np.arange(W)[None, :]
+    start = np.maximum.accumulate(np.where(d[:, :-1] == 1, xs, -1), axis=1)
+    end = np.minimum.accumulate(np.where(d[:, 1:] == -1, xs, W)[:, ::-1], axis=1)[:, ::-1]
+    wid = end - start + 1
+    mem = st & (wid <= max_m * ppm) & (wid >= 3)
+    t = (xs - start + 0.5) / np.maximum(wid, 1)
+    return mem, t.astype(F32), wid
+
+
+def rail_coords(st, ppm, max_m=None):
+    """Round L: each fine steel pixel in a rail (a column run of steel 3 px to RAIL_MAX_M tall): its place down the
+    rail (0 at the top arris, 1 at the bottom arris)."""
+    max_m = RAIL_MAX_M if max_m is None else max_m
+    mem, t, hgt = member_coords(st.T, ppm, max_m)
+    return mem.T, t.T, hgt.T
+
+
+def _down_max(v, m):
+    """Round L3: a running maximum down each column within the mask's runs (a rail's top row held down the rail)."""
+    out = np.where(m, v, 0.0).astype(F32)
+    for y in range(1, out.shape[0]):
+        out[y] = np.where(m[y], np.maximum(out[y], np.where(m[y - 1], out[y - 1], 0.0)), 0.0)
+    return out
+
+
+def _rank_noise(XX, YY, salt, ppm):
+    """Round L: the edge boundary's raggedness: blister-scale bulges (stretched along the member) and fine teeth."""
+    g1 = wd.hex_g(tile("rust"), XX * 3.0, YY, EDGE_RAG_M[0], salt + 501, ppm_out=ppm)
+    g2 = wd.hex_g(tile("chip"), XX * 3.0, YY, EDGE_RAG_M[1], salt + 502, ppm_out=ppm)
+    return (EDGE_RAG[0] * np.clip(g1, -2.5, 2.5) / 2.0 + EDGE_RAG[1] * np.clip(g2, -2.5, 2.5) / 2.0).astype(F32)
+
+
+def _edge_member(A, s, col, R, XX, YY, masks, salt, extra=None):
+    """Round L: the coat's failure along each member's arrises at the fine grid. edge_l (the share of the width with
+    the coat gone) and edge_r (the share rusted) at 50 px/m, upsampled along the steel, become a priority across the
+    member: rust where the distance from the nearest arris (0 there, 1 in the middle) plus a ragged offset is under
+    edge_r, exposed (tarnished) steel up to edge_l, paint beyond. The share of each row stays edge_l / edge_r on
+    average (the 50 px/m coverage). Old edge rust carries dark scale, a fresh margin where it meets the steel."""
+    st, st50 = masks["steel"], masks["steel50"]
+    el = np.clip(masked_up(R.win(s["edge_l"]), st50, R.cy, R.cx), 0, 1) * st
+    if not (el > 0.02).any():
+        return A
+    er = np.clip(masked_up(R.win(s["edge_r"]), st50, R.cy, R.cx), 0, 1) * st
+    eu = np.clip(masked_up(R.win(s["edge_u"]), st50, R.cy, R.cx), 0, 1) * st if "edge_u" in s else np.zeros(st.shape, F32)
+    mem, t, wid = member_coords(st, R.ppm, EDGE_MAX_M)
+    p = 2.0 * np.minimum(t, 1.0 - t) + _rank_noise(XX, YY, salt, R.ppm)
+    rust_ = mem & (er > 0.01) & (p < er)
+    metal_ = mem & ~rust_ & (el > 0.02) & (p < el)
+    rail_rust = rail_metal = None
+    if RAIL_BAND:                                       # L2: the top rail's top face, a band from the top arris down
+        rl_, rt_, _ = rail_coords(st & (wid > EDGE_MAX_M * R.ppm) if RAIL_WIDE else st, R.ppm)
+        rl_ = rl_ & ~mem
+        el_r, er_r = el, er
+        if RAIL_TOPHOLD and "edge_top" in s and rl_.any():   # L3: the top row's values held down the top rail
+            tp = np.clip(masked_up(R.win(s["edge_top"]), st50, R.cy, R.cx), 0, 1) * st
+            src = rl_ & (tp > 0.5)
+            el_r = np.maximum(_down_max(np.where(src, el, 0.0), rl_), el)
+            er_r = np.maximum(_down_max(np.where(src, er, 0.0), rl_), er)
+        rl_ = rl_ & (el_r > 0.02)
+        if rl_.any():
+            pr = 2.0 * rt_ + _rank_noise(YY, XX, salt + 7, R.ppm)             # ragged along the rail
+            r2 = rl_ & (er_r > 0.01) & (pr < er_r)
+            rail_rust, rail_metal = r2, rl_ & ~r2 & (pr < el_r)
+    n1 = wd.norm_cdf(wd.hex_g(tile("rust"), XX, YY, 0.20, salt + 511, ppm_out=R.ppm))
+    n2 = wd.norm_cdf(wd.hex_g(tile("rust"), XX, YY, 0.20, salt + 512, ppm_out=R.ppm))
+    ct_ = C_TARN + (C_TARN_DARK - C_TARN) * np.clip((n1 - 0.55) / 0.3, 0, 1)[..., None]
+    ct_ = ct_ + (C_TARN_BROWN - ct_) * np.clip((n2 - 0.6) / 0.3, 0, 1)[..., None]
+    rail_rust = locals().get("rail_rust")
+    if rail_rust is not None:                           # L2: the top band joins the colouring (not R12c's bar measures)
+        bars_rust, bars_metal = rust_, metal_
+        rust_, metal_ = rust_ | rail_rust, metal_ | rail_metal
+    else:
+        bars_rust, bars_metal = rust_, metal_
+    A = np.where(metal_[..., None], ct_, A).astype(F32)
+    n3 = wd.norm_cdf(wd.hex_g(tile("rust"), XX * 4.0, YY * 4.0, DCORE_CELL * 4.0, salt + 513, ppm_out=R.ppm / 4.0))
+    dk = (DCORE[2] * nz_smooth(DCORE[0], DCORE[1], eu) * np.clip((n3 - 0.30) / 0.35, 0, 1))
+    c = col + (C_DARK_K - col) * dk[..., None]
+    near_m = metal_.copy()                              # the fresh margin: rust pixels within EDGE_MARGIN_PX of the steel
+    r_ = max(1, int(round(EDGE_MARGIN_PX)))
+    for dy in range(-r_, r_ + 1):
+        for dx in range(-r_, r_ + 1):
+            if dy * dy + dx * dx <= r_ * r_:
+                near_m = near_m | np.roll(np.roll(metal_, dy, 0), dx, 1)
+    marg = rust_ & near_m & (n2 > 0.3)
+    c = np.where(marg[..., None], c + (C_FRESH_MARGIN - c) * 0.6, c)
+    A = np.where(rust_[..., None], c, A).astype(F32)
+    if extra is not None:                               # R12c (wx_texcheck): the edges at 1:1
+        extra["edge_rust"], extra["edge_metal"], extra["edge_mem"], extra["edge_t"] = bars_rust, bars_metal, mem, t
+        extra["edge_lf"], extra["edge_rf"] = el.astype(F32), er.astype(F32)
+        if extra.get("metal") is not None:              # L4: R7c's metal colour where the arris rust left the ring metal
+            extra["metal"] = extra["metal"] & ~rust_
+    return A
 
 
 def _run_member(A, a50, pk50, col, R, XX, YY, masks, salt, extra=None):
@@ -716,6 +913,8 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
         if layers is not None and name not in layers:
             continue
         a50 = R.win(s["alpha"]) if "alpha" in s else None
+        if name in ("rust", "rust_bare") and "alpha_w" in s and masks is not None:   # round L: the edges are placed
+            a50 = R.win(s["alpha_w"])                                                # by _edge_member
         if op == "fade":
             f = bspline_up(a50, R.cy, R.cx)[..., None]
             grey = (A @ lum)[..., None]
@@ -732,6 +931,10 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             col = bspline_up(R.win(col, half=True), hy, hx)
         elif col is not None:
             col = np.broadcast_to(col.astype(F32), A.shape)
+        if name == "props" and masks is not None and masks.get("props50") is not None:   # round L: on the props only
+            pa = np.where(masks["props"], masked_up(a50, masks["props50"], R.cy, R.cx), 0.0)
+            A = (A + (col - A) * np.clip(pa, 0, 1)[..., None]).astype(F32)
+            continue
         if name == "rust_run" and RUN_MEMBER and masks is not None and "peak" in s:   # round K
             A = _run_member(A, a50, R.win(s["peak"]), col, R, XX, YY, masks, salt + 11 * k, extra=extra)
             continue
@@ -786,6 +989,15 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             cmod = 1.0 + cvar * np.clip(g, -2.5, 2.5) / 2.5
         elif mode in ("cover", "band"):
             peak = np.maximum(np.clip(peak, 1e-4, 1), a_up)
+            if RAIL_BAND and name in ("rust", "rust_bare") and masks is not None:   # round L: bands from the arrises
+                st_w = masks["steel"]
+                if RAIL_WIDE:                                                       # L3: the rail above a bar too
+                    st_w = st_w & (member_coords(st_w, R.ppm, EDGE_MAX_M)[2] > EDGE_MAX_M * R.ppm)
+                rl_, rt_, _ = rail_coords(st_w, R.ppm)
+                if rl_.any():
+                    dr_ = 2.0 * np.minimum(rt_, 1.0 - rt_)                          # 0 at an arris, 1 in the middle
+                    ur_ = np.clip(1.0 - dr_ + RAIL_RAG * (wd.norm_cdf(g) - 0.5) * 2.0, 0.0, 1.0)
+                    g = np.where(rl_, wd.norm_ppf(np.clip(ur_, 1e-4, 1 - 1e-4)), g).astype(F32)
             if name == "peeling" and PEEL_OPAQUE:          # J19: paint is there or gone
                 peak = np.ones_like(a_up)
             if name == "rust_bare" and BARE_OPAQUE:        # K: so is the paint on steel (30 % opaque chips read as
@@ -845,6 +1057,8 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
                                           * st_ * a).astype(F32)
             c = np.where(margin_[..., None], c + (C_FRESH_MARGIN - c) * 0.65, c)
             A = (A + (c - A) * a[..., None]).astype(F32)
+            if EDGE_MEMBER and "edge_l" in s:              # round L: the coat's failure along the arrises
+                A = _edge_member(A, s, col, R, XX, YY, masks, salt + 11 * k, extra=extra)
             continue
         if name == "rust" and bare_pending is not None:
             b_up, b_col, b_chip = bare_pending

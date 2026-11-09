@@ -55,6 +55,8 @@ lint above, so research turns into checks instead of sentences.
 | `member-rust-and-geometry-aware-wear.md` | Why runs never showed on 16 mm bars, the Ts first, tarnished metal; patterns keyed to surfaces, grooves |
 | `rust-blue-sheen.md` | Rust's blue sheen: dense dark scale reflecting the sky; F0 and roughness under a mask, the engine recipes, the preview |
 | `decayed-preset-evaluation.md` | A Decayed level past Derelict: real decay in numbers, a years-vacant control against a sixth preset, a staged plan |
+| `railing-coat-failure.md` | How a painted steel railing fails: sharp arrises first, steel before rust, tops most; amounts at 15, 25, 40+ years; runoff |
+| `joint-cracks-tank-corners.md` | Crack paths in a joint groove (self-affine, tortuosity at render scale); the rooftop FRP tank and its stand; driven rain at top corners |
 
 **Texturing at scale**
 

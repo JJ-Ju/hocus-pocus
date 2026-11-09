@@ -80,21 +80,36 @@ lifting it. Read from the inside out, a patch of 4 cm or more has:
 | Dense scale (the sheen) | the oldest, darkest scale: 4-15 % of the rusted steel at the heaviest rust, none below rust 0.5 | unchanged: brown-black, never b* < 0 | F0 0.04 → 0.08 (UE Specular 1.0, Godot `SPECULAR` 0.71), roughness → 0.55, under a mask (R11) |
 
 Bare bright metal lasts only where something keeps rubbing it: the handrail's top in the hand zone
-(0.8-1.2 m), arris chips. Shares of the steel: 0.05-0.5 % at Typical, 0.3-2 % at Worn and
-Derelict (R7).
+(0.8-1.2 m), arris chips. Exposed steel as a share of the railing steel (its coverage, with the coat's
+failure along the arrises): 0.05-2 % at Typical, 0.4-6 % at Worn, 5-25 % at Derelict, 10-45 % at
+Decayed (R7).
+
+**Edges first, steel before rust.** A square bar's sharp arris carries only 21-42 % of the flat film,
+so the coat fails there first and the failure runs along the bar; 25 years after a repaint 95-100 %
+of a baluster's outward arrises have failed. The failure widens from both arrises toward the middle,
+and rust builds on the bare steel behind a front that lags it: at the player's view rust at the
+arris, tarnished steel inward of it, paint in the middle, with ragged blister-scale boundaries. On
+rain-washed vertical faces most of a bare spot reads grey (thin dark rust, mill scale), only 0-30 %
+orange. Over the uprights: Derelict about 35-60 % paint, 15-35 % exposed steel, 20-40 % rust; Decayed
+(Derelict + 25 years vacant) at most 25 % paint, left as islands, 25-50 % steel, 35-65 % rust (R12,
+R12c; docs/redesign/research/railing-coat-failure.md).
 
 **The Ts first.** A railing's rust starts at the underside corners of each T, where a bar meets the
 rail above it: drops hang under the rail, the corner holds them (white enamel's contact angle,
 70-78°, is over the 45° limit at which a 90° corner drains), and the film at a weld toe is only
-50-70 % as thick as on the flat. Then it spreads sideways along the rail's drip line, then up its face; the rail's top
-comes last and only advances with heavy wear. Railing "TTTT" rusts as "TrTrTr" (R3's T clause, R10).
+50-70 % as thick as on the flat. Then it spreads sideways along the rail's drip line, then up its face. Railing
+"TTTT" rusts as "TrTrTr" (R3's T clause, R10). The rail's top face fails by its own clock: a skyward face
+stays wet longest and gets the most sun (bare steel there corrodes about 2.2x a vertical face, and tops
+carry 2.3-2.7x the rust after 25-30 years), so from Worn on it rusts along its length, at Derelict a
+band from the top arris down 30-40 % of the rail (R10's top row).
 The bottom rail collects every bar's water: it rusts from each bar's foot and spreads along the rail
 (wetness about 1.8 against the top rail's face at 1), so between steps its rusted stretches lengthen
 rather than new spots appearing (R4).
 
 **Runs down the bars.** The T's water runs down each bar and leaves rust stain below every rusted
-T: member-wide for 2-5 cm under the joint, then a stripe over 30-80 % of the bar's face with darker
-tide lines, ending in a drip or a collar where it pools on the bottom rail. Measure a run as a share
+T: member-wide for 2-5 cm under the joint, then a thin stripe 0.16-0.38 of the bar wide (3-6 mm on a
+16 mm bar, a deposit 15-40 % opaque) with darker tide lines, ending in a drip or a collar where it
+pools on the bottom rail. Measure a run as a share
 of its bar: median 2-30 % at rust 0.25, 30-75 % at 0.5, 75-100 % at Derelict (rust 0.6: all or almost
 all the way down), 85-100 % at 1.0 (R8). Draw runs as their own layer (stain on intact paint), so
 the corrosion rules count corrosion only. A 16 mm bar is under one pixel of a 50 px/m facade mask,

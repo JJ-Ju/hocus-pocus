@@ -24,3 +24,13 @@ def test_lint_catches_an_old_value(tmp_path):
                                 encoding="utf-8")
     hits = _lint().scan(str(tmp_path))
     assert len(hits) == 1 and hits[0][1] == 1
+
+
+def test_lint_catches_round_l_values(tmp_path):
+    """Round L: the top rail's top rusts most, not last; the top quarter's share of driven rain is 32-55 %."""
+    d = tmp_path / ".claude" / "skills" / "x"
+    d.mkdir(parents=True)
+    (d / "SKILL.md").write_text("Then up its face; the rail's top\ncomes last and only advances with heavy wear.\n"
+                                "The top quarter takes 41-47 % of the driving rain.\n", encoding="utf-8")
+    hits = _lint().scan(str(tmp_path))
+    assert sorted(h[1] for h in hits) == [1, 3]

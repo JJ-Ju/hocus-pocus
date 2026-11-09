@@ -21,6 +21,8 @@ from weather_fields import TEXDIR as TEX  # noqa: E402
 # (age, upkeep). Round H: the user's rename. Kept is new, between New and Typical; Typical (35 years,
 # ordinary upkeep) has round G's Kept look, Worn round G's Typical, Derelict round G's Worn (soiling clock)
 PRESETS = {"new": (0, 1.0), "kept": (10, 1.0), "typical": (35, 0.9), "worn": (35, 0.5), "derelict": (45, 0.12)}
+PRESETS["decayed"] = (45, 0.12)              # round L: Derelict + 25 years vacant
+VACANT = {"decayed": 25.0}
 PAINT = np.array([0.62, 0.60, 0.555])
 CONCRETE = np.array([0.30, 0.29, 0.27])
 COPING = np.array([0.58, 0.57, 0.53])
@@ -223,6 +225,8 @@ def run(out_dir, cfg, planes=None, preview=True, fixed_gains=None, bases=None):
         arrs["base"] = bases[p["name"]].astype(np.float16)          # clean albedo (close-ups)
         if p.get("joint_h") is not None:
             arrs["joint"] = (p["joint_h"].astype(np.uint8) + 2 * p["joint_v"].astype(np.uint8))
+        if p.get("props") is not None:
+            arrs["props"] = np.asarray(p["props"]).astype(np.uint8)     # round L: the props' codes (A7)
         fl_ = b.fixed.get(p["name"], ({}, {}))[0]                     # round J: the new layers' own amounts (P1-P3, R7-R9)
         if "peeling" in fl_:
             arrs["peel_a"] = fl_["peeling"]["alpha"].astype(np.float16)
@@ -235,6 +239,13 @@ def run(out_dir, cfg, planes=None, preview=True, fixed_gains=None, bases=None):
                 arrs[n_] = fl_[k_]["alpha"].astype(np.float16)
         if "rust" in fl_ and fl_["rust"].get("sheen") is not None:   # round K: the sheen mask (R11)
             arrs["sheen"] = np.asarray(fl_["rust"]["sheen"]).astype(np.float16)
+        if "rust" in fl_:                                            # round L: water rust (R3), coverages (R1, R7), edges
+            for k_, dt_ in (("rwat", np.uint8), ("rcov", np.float16), ("bcov", np.float16), ("edge_l", np.float16),
+                            ("edge_r", np.float16)):
+                if fl_["rust"].get(k_) is not None:
+                    arrs[k_] = np.asarray(fl_["rust"][k_]).astype(dt_)
+        if "rust_run" in fl_ and fl_["rust_run"].get("peak") is not None:   # round L: the runs' opacity (R8)
+            arrs["run_pk"] = np.asarray(fl_["rust_run"]["peak"]).astype(np.float16)
         if p.get("depth") is not None:
             arrs["dep"] = np.nan_to_num(p["depth"], nan=1e3, posinf=1e3).astype(np.float32)   # inside corners, recesses (G7)
             if getattr(wf, "SURF_ON", False):
@@ -270,6 +281,7 @@ def main():
     ap.add_argument("--gain", nargs="*", default=[])
     ap.add_argument("--gains", help="fixed solver gains gs,ga,film_k (sweeps)")
     ap.add_argument("--control", help="name of the swept control (recorded in the config)")
+    ap.add_argument("--vacant", type=float, help="years vacant on top of the preset (round L)")
     a = ap.parse_args()
     age, up = PRESETS.get(a.preset, (a.age, a.upkeep))
     if a.age is not None:
@@ -278,6 +290,9 @@ def main():
         up = a.upkeep
     cfg = {"preset": a.preset, "age": age, "upkeep": up, "seed": a.seed, "grime": 0.5, "exposure": 0.6,
            "wind": 200.0, "override": {}, "gains": {}}
+    vac = a.vacant if a.vacant is not None else VACANT.get(a.preset, 0.0)
+    if vac:
+        cfg["vacant"] = float(vac)
     for o in a.override:
         k, v = o.split("=")
         cfg["override"][k] = float(v)

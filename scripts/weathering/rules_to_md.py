@@ -57,6 +57,17 @@ w("|---|---|---|---|---|")
 for k, p in R["presets"].items():
     w("| %s | %g | %g | %g | %s |" % (p["label"], p["age"], p["upkeep"], p["E"], p.get("anchor", "")))
 w("")
+if R.get("controls"):                            # round L: a control's steps and the amount each sets
+    w("## Controls")
+    w("")
+    w(R["controls"]["about"])
+    w("")
+    for k, c_ in R["controls"].items():
+        if k == "about":
+            continue
+        w("- **%s**: " % k + ", ".join("%g -> %g" % (a, b) for a, b in zip(c_["control"], c_[k])) +
+          (". " + c_["note"][0].upper() + c_["note"][1:] + "." if c_.get("note") else "."))
+    w("")
 w("## Amount tables")
 w("")
 tone = R["tone"]

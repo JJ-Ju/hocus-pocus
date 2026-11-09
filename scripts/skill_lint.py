@@ -57,6 +57,21 @@ STALE = [
     (r"grey steel with an orange haze of\s*\n?\s*flash rust",
      "exposed metal is tarnished: L* 38-48, a* 0 to +4, b* +2 to +8; flash rust only beside new chips",
      "danchi rulebook 1.8 R7; docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.5"),
+    (r"rail's top\s*\n?\s*comes last",
+     "the top rail's top face fails along its length from Worn (a band 30-40 % of the rail at Derelict)",
+     "danchi rulebook 1.9 R10; docs/redesign/research/railing-coat-failure.md §2"),
+    (r"top face has the thickest film",
+     "skyward faces fail and rust most: bare steel there corrodes about 2.2x a vertical face",
+     "danchi rulebook 1.9 R10; docs/redesign/research/railing-coat-failure.md §2"),
+    (r"0\.3-2 % at Worn and\s*\n?\s*Derelict",
+     "exposed steel 0.4-6 % at Worn, 5-25 % at Derelict, 10-45 % at Decayed",
+     "danchi rulebook 1.9 R7; docs/redesign/research/railing-coat-failure.md §4"),
+    (r"stripe over 30[–-]80 % of the bar",
+     "runs are a thin stripe 0.16-0.38 of the bar wide",
+     "danchi rulebook 1.9 R8; docs/redesign/research/railing-coat-failure.md §5"),
+    (r"top quarter takes 41[–-]47 %",
+     "the top quarter takes 32-55 % of the driving rain (Choi's 0.41-0.47 are catch ratios)",
+     "docs/redesign/research/joint-cracks-tank-corners.md §3.30"),
 ]
 
 

@@ -69,10 +69,10 @@ def _row_dist(lines, wall, depth=None, jump=0.05):
 # P1, P2: coatings
 
 P1C = {"area": {"new": (0.0, 0.0002), "kept": (0.0, 0.0002), "typical": (0.0, 0.001), "worn": (0.003, 0.010),
-                "derelict": (0.03, 0.15)},
-       "typeb": {"worn": (0.0, 0.25), "derelict": (0.30, 0.60)}}
+                "derelict": (0.03, 0.15), "decayed": (0.25, 0.50)},
+       "typeb": {"worn": (0.0, 0.25), "derelict": (0.30, 0.60), "decayed": (0.50, 0.75)}}   # L: decayed-preset-evaluation §1.4
 P2C = {"below_top_m": 0.30, "drip_m": 0.10, "crack_m": 0.15, "rails_m": 0.50, "foot_m": 0.50,
-       "zones_min": 0.65, "open_max": {"worn": 0.20, "derelict": 0.35}}
+       "zones_min": 0.65, "open_max": {"worn": 0.20, "derelict": 0.35, "decayed": 0.35}}
 
 
 def _wall(p):
@@ -172,6 +172,8 @@ def rule_P2(cfg, planes, R):
 # R7, R8, R9: rust
 
 R7C = {"bare": {"typical": (0.0005, 0.005), "worn": (0.003, 0.02), "derelict": (0.003, 0.02)}, "where": 0.60}
+R7C = {"bare": {"typical": (0.0005, 0.02), "worn": (0.004, 0.06), "derelict": (0.05, 0.25), "decayed": (0.10, 0.45)},
+       "where": 0.60}   # round L: the exposed steel's coverage (bcov); the coat fails along the arrises before rust builds
 R8C_J = {"a": (0.5, 0.75, 1.0), "below": (0.50, 0.70, 0.85), "median": ((0.05, 0.15), (0.15, 0.40), (0.30, 0.90)),
        "stained": ((0.03, 0.10), (0.10, 0.25), (0.25, 0.60)), "min_m": 0.05, "head": 1.3, "collar": 0.50,
        "alpha": 0.06}
@@ -180,9 +182,10 @@ R8C_J = {"a": (0.5, 0.75, 1.0), "below": (0.50, 0.70, 0.85), "median": ((0.05, 0
 # white paint; round J's 0.06 counted a faint tint as a run)
 R8C = {"a": (0.25, 0.5, 0.6, 0.75, 1.0), "below": (0.40, 0.70, 0.85, 0.90, 0.90),
        "frac": ((0.02, 0.30), (0.30, 0.75), (0.75, 1.0), (0.80, 1.0), (0.85, 1.0)), "reach80": (0.0, 0.05, 0.45, 0.60, 0.75), "reach80_from": 0.5,
-       "min_m": 0.03, "alpha": 0.12, "head": 1.3, "collar": 0.50, "collar_reach_m": 0.12, "from": 0.2}
+       "min_m": 0.03, "alpha": 0.12, "head": 1.3, "collar": 0.50, "collar_reach_m": 0.12, "from": 0.2,
+       "opacity": 0.25, "head_min_n": 20}   # round L: a run's extent by its opacity (run_pk; the collar pools at 0.27), its visibility by R8c
 R9C = {"dark_L": 32.0, "bright": (46.0, 30.0), "dark": (0.15, 0.40), "bright_share": (0.08, 0.25), "where": 0.60,
-       "spread": 14.0, "k_water": True, "collar_m": 0.10}
+       "spread": 14.0, "k_water": True, "collar_m": 0.10, "water": True}   # L: the water-driven rust
 
 
 def _steel_planes(planes):
@@ -204,21 +207,24 @@ def _rusted(p, st):
 
 
 def rule_R7(cfg, planes, R):
-    """R7 (50 px/m part): bare metal (the bare-steel layer) as a share of the railing steel by preset
-    (Typical 0.05-0.5 %, Worn and Derelict 0.3-2 %), >= 60 % of it at the hand zone (the top rail), the
-    joints or next to rust. The rims round rust patches are measured at 1 mm/px (wx_texcheck)."""
+    """R7 (50 px/m part): exposed steel (the bare-steel layer and, from round L, the coat's failure along the
+    arrises, by its coverage) as a share of the railing steel by preset (Typical 0.05-2 %, Worn 0.4-6 %, Derelict
+    5-25 %, Decayed 10-45 %), >= 60 % of it at the hand zone (the top rail), the joints or next to rust. The rims round
+    rust patches and the metal's colour are measured at 1 mm/px (wx_texcheck)."""
     pr = _preset(cfg)
     band = R7C["bare"].get(pr)
     tot = st_n = at = 0.0
     for p in _steel_planes(planes):
         st, M, _ = _geo(p)
         st_n += float(st.sum())
-        if "bare_a" not in p:
+        if "bare_a" not in p and "bcov" not in p:
             continue
-        b = np.nan_to_num(p["bare_a"].astype(np.float64)) * st
+        b = np.nan_to_num(np.asarray(p["bcov"] if "bcov" in p else p["bare_a"], np.float64)) * st
         rs = _rusted(p, st)
         nr = wm.gauss(rs.astype(np.float32), 1.0) > 0.05
         where = (M["top"] | M["joint"] | nr) & st
+        if "edge_l" in p:                                 # L: the coat's failure front, run from a joint along the bar
+            where |= (np.nan_to_num(np.asarray(p["edge_l"], np.float64)) > 0) & st
         tot += float(b.sum())
         at += float(b[where].sum())
     share = tot / max(st_n, 1.0)
@@ -364,6 +370,8 @@ def rule_R9(cfg, planes, R):
     for p in _steel_planes(planes):
         st, M, _ = _geo(p)
         rs = _rusted(p, st)
+        if "rwat" in p and R9C.get("water"):             # L: the water-driven rust (the edges' colour is R12's)
+            rs = rs & (np.asarray(p["rwat"]) > 0)
         if not rs.any():
             continue
         lab = p["labw"].astype(np.float64)
@@ -398,7 +406,7 @@ def rule_R9(cfg, planes, R):
 # F5, G7: top band, top corners, inside corners, recesses
 
 F5C = {"E": 18.0, "band": (0.05, 0.60), "band_x": 1.4, "corner_m": 1.5, "corner_x": (1.6, 3.0), "growth_x": 2.0,
-       "edge_m": 0.05, "edge_fail": {"derelict": (0.15, 0.50), "typical": (0.0, 0.05)}}
+       "edge_m": 0.05, "edge_fail": {"derelict": (0.15, 0.50), "decayed": (0.15, 0.95), "typical": (0.0, 0.05)}}
 G7C = {"E": 10.0, "strip": (0.10, 0.40), "far": (0.60, 1.50), "ring": (0.55, 0.70), "corner_x": (1.15, 1.6),
        "corner_x_der": (1.25, 2.0), "ring_max": 1.10, "recess_m": 0.30, "recess_x": (1.1, 1.5), "growth_E": 14.0,
        "growth_x": 2.0, "bottom_m": 1.0, "min_m2": 1.0}
@@ -499,7 +507,7 @@ def rule_G7(cfg, planes, R):
     E = float(cfg.get("E", 0))
     if E < G7C["E"]:
         return res("G7", True, {"E": E}, "applies from E 10")
-    der = _preset(cfg) == "derelict"
+    der = _preset(cfg) in ("derelict", "decayed")
     vals, oks = {}, []
     for p in planes.values():
         if "D" not in p or "dep" not in p:
@@ -671,9 +679,11 @@ def rule_R8(cfg, planes, R):
             continue
         ppm = float(p.get("ppm", 50))
         ra = np.nan_to_num(p["run_a"].astype(np.float32))
+        if "run_pk" in p:                                 # L: a run by its opacity (a narrower stripe covers less of
+            ra = np.nan_to_num(p["run_pk"].astype(np.float32)) * (ra > 0)   # the bar's pixel; R8c reads it at 1:1)
         rs = _rusted(p, st)
         updn = (M["upright"] | M["joint"]) & ~M["foot"]
-        on = (ra >= R8C["alpha"]) & (M["upright"] | M["joint"])
+        on = (ra >= (R8C["opacity"] if "run_pk" in p else R8C["alpha"])) & (M["upright"] | M["joint"])
         dE = np.sqrt(((p["labw"].astype(np.float64) - p["labc"].astype(np.float64)) ** 2).sum(-1)) if "labw" in p else None
         H, W = st.shape
         jr = M["tjoint"] & rs
@@ -708,15 +718,21 @@ def rule_R8(cfg, planes, R):
                     below += 1
                     if dE is not None and L >= 4:
                         q = max(1, L // 4)
-                        heads.append(float(dE[y:y + q, x].mean()))
-                        tails.append(float(dE[y + L - q:y + L, x].mean()))
+                        hs_, ts_ = np.arange(y, y + q), np.arange(y + L - q, y + L)
+                        if "edge_l" in p:                    # L: where the coat holds (the edges' failure is R12's)
+                            el_ = np.nan_to_num(np.asarray(p["edge_l"], np.float64))
+                            hs_ = hs_[(el_[hs_, x] <= 0.02) & st[hs_, x]]      # L3: on the steel (not a mask hole)
+                            ts_ = ts_[(el_[ts_, x] <= 0.02) & st[ts_, x]]
+                        if hs_.size and ts_.size:
+                            heads.append(float(dE[hs_, x].mean()))
+                            tails.append(float(dE[ts_, x].mean()))
                 if (seg - L) / ppm <= R8C["collar_reach_m"]:   # the run comes down to the bottom rail
                     yb_ = np.flatnonzero(bot[y:, x])
                     if yb_.size:
                         n_c += 1
                         yb0 = y + int(yb_[0])
                         k_ = max(2, int(round(0.05 * ppm)))
-                        if (ra[max(0, yb0 - k_):yb0, x] >= R8C["alpha"]).sum() >= 1:
+                        if (ra[max(0, yb0 - k_):yb0, x] >= (R8C["opacity"] if "run_pk" in p else R8C["alpha"])).sum() >= 1:
                             coll += 1
     if n_j == 0:
         return res("R8", None, {"rust": a}, "no rusted Ts")
@@ -731,12 +747,13 @@ def rule_R8(cfg, planes, R):
     b_fr = _bands_at(a, keys, R8C["frac"])
     b_80 = _bands_at(a, keys, R8C["reach80"]) if a >= R8C["reach80_from"] - 1e-6 else 0.0   # K10: from 0.5
     ok = (share_below >= b_below and b_fr[0] <= med <= b_fr[1] + 1e-9 and r80 >= b_80
-          and (hd is None or hd >= R8C["head"]) and (cs is None or n_c < 10 or cs >= R8C["collar"]))
+          and (hd is None or len(heads) < R8C["head_min_n"] or hd >= R8C["head"])   # L3: from 20 runs with paint
+          and (cs is None or n_c < 10 or cs >= R8C["collar"]))
     return res("R8", ok, {"rust": a, "ts": n_j, "runs_below_share": round(share_below, 3), "band_below": round(b_below, 2),
                           "median_frac": round(med, 3), "band_frac": [round(b_fr[0], 3), round(b_fr[1], 3)],
                           "reach80": round(r80, 3), "need_reach80": round(b_80, 3),
-                          "head_over_tail": None if hd is None else round(hd, 2), "collar": None if cs is None else round(cs, 3),
-                          "collar_n": n_c})
+                          "head_over_tail": None if hd is None else round(hd, 2), "head_n": len(heads),
+                          "collar": None if cs is None else round(cs, 3), "collar_n": n_c})
 
 
 RULES = [rule_P1, rule_P2, rule_R7, rule_R8, rule_R9, rule_F5, rule_G7, rule_J1b, rule_J3]

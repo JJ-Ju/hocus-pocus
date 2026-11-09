@@ -29,7 +29,7 @@ T1C = {"detail_ppm": 1000.0, "coat_ppm": 1000.0}
 T0C = {"screen_px": 3840, "hfov_deg": 90.0, "d_min": {"wall": 1.0, "rail": 1.0}, "max_m": 2.0,
        "report_d": (0.5, 1.0, 2.0, 5.0, 20.0)}
 P3C = {"window": ("S_front", (1700, 1696, 1800, 1786), 1000.0), "ramp_px": 1.5, "b_L": (55.0, 68.0), "b_C": 4.0,
-       "a_dL": (2.0, 10.0), "a_dab": 2.0, "size_mm": {"worn": (3.0, 30.0), "derelict": (10.0, 1e9)}}
+       "a_dL": (2.0, 10.0), "a_dab": 2.0, "size_mm": {"worn": (3.0, 30.0), "derelict": (10.0, 1e9), "decayed": (10.0, 1e9)}}
 R7CC = {"window": ("S_front", (1800, 1275, 1940, 1355), 1000.0), "patch_mm": 20.0, "rim_px": 2, "rim_share": 0.30,
         "edge_mm": 10.0,                                      # J28: patches with under 1 cm of edge on painted steel are left out
         "patches_share": 0.50}
@@ -45,8 +45,16 @@ R7MC = {"L": (38.0, 48.0), "a": (0.0, 4.0), "b": (2.0, 8.0), "min_px": 50}   # K
 # round K: grooves (the north walkway, 1:1): lips chip 3x the open face or more, the floor flakes 0.6x at most, a crack
 # along 30 % (Worn) / 60 % (Derelict) of the joint (research member-rust-and-geometry-aware-wear.md)
 N6C = {"window": ("N_front", (2600, 760, 2700, 816), 1920.0), "lip_x": 3.0, "lip_min": 0.04, "floor_x": 0.6, "floor_add": 0.02,
-       "crack": {"worn": 0.30, "derelict": 0.60}, "crack_max_early": 0.10, "early": ("new", "kept"), "open_m": 0.03}
+       "crack": {"worn": 0.30, "derelict": 0.60, "decayed": 0.80}, "crack_max_early": 0.10, "early": ("new", "kept"), "open_m": 0.03}
 T3C = {"mean": 0.03, "p05": 0.85, "p95": 1.15, "erode_px": 1}
+# round L: the bars' arrises at 1:1 (the user, round K: rust "on the edges of each bar facing the outside", the metal
+# exposed before the rust builds) and the groove crack's path ("locally more jagged", straight overall)
+R12CC = {"window": ("S_front", (1840, 1284, 1890, 1340), 1920.0), "arris_q": 0.25, "arris_share": 0.70, "rows_er_max": 0.6,
+         "a": (0.5, 0.61, 0.75, 1.0, 1.25), "bars": (0.25, 0.45, 0.60, 0.80, 0.90), "fail_mm": 30.0, "from": 0.5,
+         "min_px": 200}
+N6J = {"dev_mm": (0.5, 2.5), "turns_10cm": (8.0, 45.0), "tort": (1.02, 1.10), "max_mm": 5.5, "min_cols_mm": 50.0}
+# ^ L3 (research roundL B1.1-B1.7): within 3 mm of the floor's middle along most of it, 5 mm at most (+ half its width);
+#   visible tortuosity 1.03-1.07 at 0.5-1 mm/px (1.2 reads as a scribble), a little above for the user's zigzag
 
 
 def res(rid, ok, value, detail=""):
@@ -356,11 +364,94 @@ def rule_R8c(d, planes, rust_amount):
                            "head_dE": None if hd is None else round(hd, 1), "hue": None if hue is None else round(hue, 1)})
 
 
+def rule_R12c(d, planes, rust_amount):
+    """R12 at the player's 1:1 view (the rails at arm's length, 1,920 px/m): where the coat failed along a bar's edges
+    (rows whose rusted width share is under 0.6), >= 70 % of the edge rust lies in the outer quarter of the bar's width
+    on either side (uniform would be 50 %); the bars with 3 cm or more of failed edge >= 25 / 45 / 60 / 80 / 90 % at rust
+    0.5 / 0.61 / 0.75 / 1.0 / 1.25; the exposed steel tarnished (R7's colour band, 50 px or more)."""
+    a = rust_amount
+    if a < R12CC["from"] - 1e-6:
+        return res("R12c", True, {"rust": a}, "applies from rust 0.5")
+    plane, box, ppm = R12CC["window"]
+    if plane not in planes:
+        return res("R12c", None, None, "no window plane")
+    r = wh.compose(d, plane, box, ppm)
+    ex = r.get("extra") or {}
+    if "edge_mem" not in ex:
+        return res("R12c", None, None, "no edge failure in the window")
+    import weather_measure as wm
+    mem, t, rust_, metal_ = ex["edge_mem"], ex["edge_t"], ex["edge_rust"], ex["edge_metal"]
+    er = ex["edge_rf"]
+    rows_ok = mem & (er < R12CC["rows_er_max"])
+    rr = rust_ & rows_ok
+    q = R12CC["arris_q"]
+    arris = (t < q) | (t > 1.0 - q)
+    arr_sh = float((rr & arris).sum() / max(rr.sum(), 1)) if rr.sum() >= R12CC["min_px"] else None
+    lab_, n = wm.label(mem)
+    nb = nfail = 0
+    fpx = R12CC["fail_mm"] * ppm / 1000.0
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(lab_ == i)
+        if ys.max() - ys.min() < 0.3 * ppm:
+            continue
+        nb += 1
+        rows = np.unique(ys[(rust_ | metal_)[ys, xs]])
+        if rows.size >= fpx:
+            nfail += 1
+    bars_sh = nfail / nb if nb else None
+    need = float(np.interp(a, R12CC["a"], R12CC["bars"]))
+    v = {"rust": round(a, 3), "edge_rust_at_arrises": None if arr_sh is None else round(arr_sh, 3), "bars": nb,
+         "bars_failed": None if bars_sh is None else round(bars_sh, 3), "need_bars": round(need, 2)}
+    ok = (arr_sh is None or arr_sh >= R12CC["arris_share"]) and (bars_sh is None or bars_sh >= need)
+    if metal_.sum() >= R7MC["min_px"]:
+        Lm = _lab(r["albedo"])[metal_]
+        md = [float(np.median(Lm[:, i])) for i in range(3)]
+        v["metal_Lab"] = [round(x_, 1) for x_ in md]
+        ok = ok and R7MC["L"][0] <= md[0] <= R7MC["L"][1] and R7MC["a"][0] <= md[1] <= R7MC["a"][1] and R7MC["b"][0] <= md[2] <= R7MC["b"][1]
+    return res("R12c", ok, v)
+
+
+def crack_path_stats(line, floor, horiz, ppm):
+    """Round L: the floor crack's path across a horizontal groove's columns: the centroid row per column (columns with a
+    crack pixel), its lateral deviation (std, mm), direction changes per 10 cm (of the centroid, over 1 mm steps),
+    tortuosity (path length over straight length, per run of 5 cm or more), the largest offset from the floor's middle."""
+    cols = np.flatnonzero((line & horiz).any(axis=0))
+    if cols.size < N6J["min_cols_mm"] * ppm / 1000.0:
+        return None
+    ys = np.arange(line.shape[0])[:, None]
+    m = line & horiz
+    cy = (ys * m).sum(axis=0)[cols] / np.maximum(m.sum(axis=0)[cols], 1)
+    fm = floor & horiz
+    fy = (ys * fm).sum(axis=0)[cols] / np.maximum(fm.sum(axis=0)[cols], 1)
+    off = (cy - fy) * 1000.0 / ppm                                   # mm from the floor's middle
+    step = max(1, int(round(ppm / 1000.0)))                          # 1 mm
+    runs = np.split(np.arange(cols.size), np.flatnonzero(np.diff(cols) > step + 1) + 1)
+    turns, length, straight, dev = 0, 0.0, 0.0, []
+    for r_ in runs:
+        if r_.size * 1000.0 / ppm < 50.0:
+            continue
+        c_, o_ = cols[r_], off[r_]
+        k = np.arange(0, c_.size, step)
+        oo = o_[k]
+        dx = np.diff(c_[k]) * 1000.0 / ppm
+        dy = np.diff(oo)
+        length += float(np.sqrt(dx * dx + dy * dy).sum())
+        straight += float(dx.sum())
+        sg = np.sign(dy[np.abs(dy) > 0.05])
+        turns += int((np.diff(sg) != 0).sum())
+        dev.append(o_ - o_.mean())
+    if straight <= 0:
+        return None
+    return {"dev_mm": round(float(np.concatenate(dev).std()), 2), "turns_10cm": round(turns / straight * 100.0, 1),
+            "tortuosity": round(length / straight, 3), "max_mm": round(float(np.abs(off).max()), 2)}
+
+
 def rule_N6(d, planes, preset):
     """N6 at the 1:1 view of the north walkway's panel joint (a 20 mm groove): from Typical, the lips (4 mm outside the
     groove's edge) chipped or flaked >= 3x the open face (3 cm or more from a groove; 4 % at least), the floor flaked
     <= 0.6x the open face + 2 points; a crack along >= 30 % (Worn) / 60 % (Derelict) of the joint; New and Kept: the
-    crack on <= 10 %."""
+    crack on <= 10 %. Round L: the crack's path locally jagged, straight overall (N6J: deviation 0.5-2.5 mm, 8-45
+    direction changes per 10 cm, tortuosity 1.02-1.10, at most 5.5 mm from the groove's middle)."""
     plane, box, ppm = N6C["window"]
     if plane not in planes:
         return res("N6", None, None, "no window plane")
@@ -383,11 +474,20 @@ def rule_N6(d, planes, preset):
     cols = floor.any(axis=0)
     crack = float((np.asarray(ck).any(axis=0) & cols).sum() / max(cols.sum(), 1)) if ck is not None else 0.0
     v = {"preset": preset, "lip": round(lip_sh, 4), "open": round(open_sh, 4), "floor": round(floor_sh, 4), "crack": round(crack, 3)}
+    cps = None
+    if ck is not None and "horiz" in jz:                  # round L: the crack's path, locally jagged, straight overall
+        cps = crack_path_stats(np.asarray(ck), floor, np.asarray(jz["horiz"]), ppm)
+        v["crack_path"] = cps
     if preset in N6C["early"]:                            # New and Kept: no crack yet (lips and floor not bound)
         return res("N6", crack <= N6C["crack_max_early"], v)
+    if ck is not None and crack > 0 and "horiz" not in jz:   # L4: the path clause must be able to run where a crack is drawn
+        return res("N6", False, v, "no groove direction: the crack's path cannot be measured")
     ok = lip_sh >= max(N6C["lip_x"] * open_sh, N6C["lip_min"]) and floor_sh <= N6C["floor_x"] * open_sh + N6C["floor_add"]
     if preset in N6C["crack"]:
         ok = ok and crack >= N6C["crack"][preset]
+    if cps is not None:
+        ok = (ok and N6J["dev_mm"][0] <= cps["dev_mm"] <= N6J["dev_mm"][1] and N6J["turns_10cm"][0] <= cps["turns_10cm"] <= N6J["turns_10cm"][1]
+              and N6J["tort"][0] <= cps["tortuosity"] <= N6J["tort"][1] and cps["max_mm"] <= N6J["max_mm"])
     return res("N6", ok, v)
 
 
@@ -399,7 +499,7 @@ def check(d):
     rust = float(ov.get("rust", (meta.get("amounts") or {}).get("rust", 0)) or 0)
     return [rule_T0(), rule_T1(), rule_T2(d, planes), rule_T3(d, planes),
             rule_P3c(d, planes, str(cfg.get("preset") or "")), rule_R7c(d, planes, rust),
-            rule_R8c(d, planes, rust), rule_N6(d, planes, str(cfg.get("preset") or ""))]
+            rule_R8c(d, planes, rust), rule_N6(d, planes, str(cfg.get("preset") or "")), rule_R12c(d, planes, rust)]
 
 
 if __name__ == "__main__":

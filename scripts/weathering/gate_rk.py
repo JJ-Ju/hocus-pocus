@@ -11,6 +11,8 @@ import weather_measure as wm
 PAINTED = (1, 2)
 R10C = {"a": (0.25, 0.5, 0.75, 1.0), "lower": (0.35, 0.60, 0.75, 0.90), "middle": (0.0, 0.0, 0.10, 0.50),
         "upper_max": 0.10, "near_m": 0.10, "min_px": 200, "from": 0.2, "middle_from": 0.75}
+R10C.update({"upper_a": (0.25, 0.5, 0.61, 0.75, 1.0), "upper_min": (0.0, 0.20, 0.40, 0.55, 0.80), "upper_max": 0.15,
+             "upper_max_to": 0.30})   # round L: the top after the Ts, then along its length (<= 15 % up to rust 0.3)
 R11C = {"a": (0.5, 0.55, 0.75, 1.0), "share": ((0.0, 0.001), (0.0, 0.04), (0.02, 0.08), (0.04, 0.15)), "dark_L": 32.0,
         "dark_share": 0.90, "wet_share": 0.60, "blue_max": 0.005, "min_px": 50}
 P4C = {"step_m": 0.03, "peel_thr": 0.3, "dmg_thr": 0.5, "ratio_max": 2.0, "min_pairs": 30, "p_fail": 0.01}
@@ -45,13 +47,14 @@ def _steel(planes):
     for p in planes.values():
         if "steel" in p and "labw" in p and "labc" in p and "L_rust" in p and (np.asarray(p["steel"]) > 0).any():
             st, M, _ = gr._geo(p)
-            yield p, st, M, gr._rusted(p, st)
+            yield p, st, M, gr._rusted(p, st)             # L2: all rust on the rails (the top face's coat failure too)
 
 
 def rule_R10(cfg, planes, R):
     """R10: on the top rails of railing panels (within 0.1 m of a T), from rust 0.2: the drip line (the rail's lower
     row) rusted >= 35 / 60 / 75 / 90 % at rust 0.25 / 0.5 / 0.75 / 1.0; the face (middle row) >= 10 % from 0.75 and >= 50 % at
-    1.0; the top (upper row) <= 10 % up to 0.75 (the top advances with advanced wear)."""
+    1.0; the top (upper row, round L) >= 20 / 40 / 55 / 80 % at rust 0.5 / 0.61 / 0.75 / 1.0, and <= 15 % up to 0.3 (it
+    fails along its length after the Ts). All rust on the rail rows counts."""
     a = _amount(cfg, "rust")
     if a < R10C["from"] - 1e-6:
         return res("R10", True, {"rust": a}, "applies from rust 0.2")
@@ -81,9 +84,12 @@ def rule_R10(cfg, planes, R):
     sh = {k: v[0] / max(v[1], 1) for k, v in n.items()}
     need_low = _band(a, R10C["a"], R10C["lower"])
     need_mid = _band(a, R10C["a"], R10C["middle"]) if a >= R10C["middle_from"] - 1e-6 else 0.0   # K12: from 0.75
-    ok = sh["lower"] >= need_low and sh["middle"] >= need_mid and (a > 0.75 + 1e-6 or sh["upper"] <= R10C["upper_max"])
+    need_up = float(np.interp(a, R10C["upper_a"], R10C["upper_min"]))       # L: the top after the Ts, along its length
+    ok = (sh["lower"] >= need_low and sh["middle"] >= need_mid and sh["upper"] >= need_up - 1e-9
+          and (a > R10C["upper_max_to"] + 1e-6 or sh["upper"] <= R10C["upper_max"]))
     return res("R10", ok, {"rust": round(a, 3), "rusted": {k: round(v, 3) for k, v in sh.items()},
-                           "need_lower": round(need_low, 3), "need_middle": round(need_mid, 3), "upper_max": R10C["upper_max"]})
+                           "need_lower": round(need_low, 3), "need_middle": round(need_mid, 3), "need_upper": round(need_up, 3),
+                           "upper_max": R10C["upper_max"], "upper_max_to": R10C["upper_max_to"]})
 
 
 def rule_R11(cfg, planes, R):
@@ -95,6 +101,8 @@ def rule_R11(cfg, planes, R):
     have = False
     for p, st, M, rs in _steel(planes):
         rs = rs & ~M["panel"]
+        if "rwat" in p:                                   # L: the water-driven rust (the sheen lives on its thick scale)
+            rs = rs & (np.asarray(p["rwat"]) > 0)
         tot += int(rs.sum())
         lab = p["labw"]
         blue += int((rs & (lab[..., 2] < 0)).sum())

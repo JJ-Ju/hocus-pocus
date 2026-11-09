@@ -39,7 +39,8 @@ python -I pipeline_j.py <tag> [N]       # round J: as round I, and every build's
 python -I ../../../scripts/weathering/weather_gate.py texture <out_dir> --json <out_dir>/texcheck.json   # T0-T3, P3, R7c
 python -I render_player_j.py <out_dir> <dir> [view ...]   # player views at 1:1: 1 m on 4K, 2 m and 8 m on 1080p
 python -I pipeline_k.py <tag> [N]       # round K: presets, and the rust sweep as soon as Typical's gains are solved
-python -I render_player_k.py <out_dir> <dir> [--spec view,...] [view ...]   # round K: player views; --spec adds the sheen's sky-reflection pair
+python -I render_player_k.py <build_dir> <out_dir> [--spec view,...] [view ...]   # round K: player views; --spec adds the sheen's sky-reflection pair
+python -I pipeline_l.py <tag> [N]       # round L: presets, Decayed and the years-vacant steps, and the rust control on its curve
 ```
 
 `pipeline_k.py` reads `real/<tag>_slots.txt`, when present, as the number of builds at once, so two pipelines can share
@@ -60,6 +61,18 @@ places). `real_planes.py` turns the captures into planes with their features: to
 corner heads, fixings, shelter, flow starts at depth steps, and the construction joints on the
 solid walls. `run_proto.py` holds the build loop and the stand-in planes (`facade_synth.py`) used
 for fast iteration.
+
+## Accepted builds, round L
+
+Rulebook 1.9 (round L), 100 rules. New this round: the coat fails along the bars' edges and shows steel before rust builds (R12; R12c at the player's 1 m view; Derelict's uprights 48 % paint, 30 % exposed steel, 26 % rust by area), the top rail's top rusts along its length from Worn (R10), runs are narrower and read by their opacity (R8), every exterior surface weathers, the rooftop FRP tank and its stand included (A7), the top ends are at least as dirty as the wall (F6), the walkway groove's crack is jagged locally and straight overall (N6's path), and a years-vacant control with Decayed = Derelict + 25 years (Y1, Y3). Accepted presets: New, Kept, Typical, Worn, Derelict (pipeline 102, every one through the gate and the texture checks). After the pipeline three checks were corrected without changing anything drawn, and every build re-checked (patches `_patch_l22.py`-`_patch_l25.py` in the round's scratch, recorded as revisions): R3 read the tank's rusting stand as railing panels and, since the arris rust came in, no longer counted the rust at the feet; R7c read rust as bare metal from rust 1.0, where the arris rust covers the rust patches' metal rims; N6's crack-path clause never ran (the groove's direction did not reach the check; N6 now fails when it cannot measure the path). Decayed and Derelict + 5 and + 10 years were built and held back (`docs/redesign/research/decayed-preset-evaluation.md` action 3): past Derelict the rules that compare a zone with the open wall as a ratio saturate as the wall nears the dirt's own darkness, growth stops at the E 27.1 anchor, and the vacant steps are judged by Derelict's own bands.
+
+At Typical's solved gains (1.9599,1.2530,0.7089):
+
+| Control | Accepted steps | Rejected steps | Series |
+|---|---|---|---|
+| rust, on its curve (the control's 0-1.0 set rust 0, 0.25, 0.38, 0.51, 0.75, 1) | 0, 0.2, 0.4, 0.6, 0.8, 1 | none | accepted (L3: coverage x1.73, x1.65, x1.89, x1.39 per step) |
+
+On even steps (rust 0-1.25 in 0.25: 0, 0.25, 0.5, 0.75, 1, 1.25) every step passed but the series failed L1 and L3: the coat's failure along the edges falls mostly between rust 0.25 and 0.75, so the first step jumped and the last barely moved. The control now follows a curve (`controls.rust` in the rulebook); the presets keep their own amounts. A curve up to rust 1.25 failed R4 (from 0.75, its last step's new rust continued along the flow at 0.654 against 0.70), so the control ends at rust 1.0, the standards' worst class; years vacant carry rust past it. The rust 1.25 build passed every single-building rule and the texture checks and is shown on its own as Decayed's rust.
 
 ## Accepted builds, round K
 

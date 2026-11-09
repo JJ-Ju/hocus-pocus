@@ -132,6 +132,66 @@ SHEEN_ON = True                # K7: the sheen on dense dark scale (an F0/roughn
 SHEEN_SHARE = ((0.5, 0.0), (0.55, 0.01), (0.75, 0.05), (1.0, 0.10))   # its share of the rusted steel (R10: none below
 SHEEN_DARK = (0.70, 0.90)      # K9: only the darkest scale (a dark weight under 0.7 over white paint reads L* 33-37)
 SHEEN_PLACE = (1.0, 1.3, 0.4)  # 0.5, <= 2 % at 0.5, 2-8 % at 0.75, 4-15 % at 1.0); weight: wet parts, the hand zone, else
+# round L (the user, round K, the rails at arm's length: "the rusting should be more substantial, and especially on the
+# edges of each bar facing the outside. Also, still needs more exposed. The metal gets exposed before the rust can build";
+# their sketch of the extreme: little paint left, rust along both edges, exposed steel down the middle). The coat fails
+# along the bars' arrises, where the film is thinnest, creeping from the wet joints: a front per bar from the T down, from
+# the bottom joint and the foot up; the steel shows at the front and rust builds on it behind (research roundL A).
+EDGE_ON = True
+C_EDGE = (0.030, 0.060, 0.050)   # onset c at the T, the bottom joint, the foot (x 1 / wetness, as the rust seeds)
+SIG_EDGE_SEED = 0.30
+K_EDGE = (2.0, 0.8, 1.5)         # the front's speed down the bar, up it, across a post
+W_EDGE = 1.0                     # the arrises' wetness along the bar, x the exposure
+SIG_EDGE_BAR, SIG_EDGE_AL, EDGE_CELL_M = 0.35, 0.45, 0.06   # spread per bar, and along it in cells of this length (m)
+EDGE_SHARE = ((0.2, 0.0), (0.25, 0.04), (0.5, 0.28), (0.61, 0.48), (0.75, 0.65), (1.0, 0.88), (1.25, 0.97), (1.5, 1.0))
+EDGE_SHARE = ((0.2, 0.0), (0.25, 0.05), (0.5, 0.40), (0.61, 0.62), (0.75, 0.78), (1.0, 0.93), (1.25, 0.99), (1.5, 1.0))   # L2
+C_EDGE_BREACH, SEED_DX_BREACH = 0.16, (0.30, 0.60)   # L2: late breaches along every upright (film defects, knocks), m apart
+# ^ the share of the uprights' length whose coat has failed at the arrises, by rust amount
+EDGE_LAG = ((0.25, 0.45), (0.61, 0.55), (1.0, 0.65), (1.25, 0.75))   # the rust front's share of the failed length
+EDGE_LAG = ((0.25, 0.50), (0.61, 0.62), (1.0, 0.72), (1.25, 0.80))   # L2
+EDGE_LOSS = (0.18, 0.82, 0.8)    # the share of the member's width with the coat gone: a0 + a1 x (time since the front / T1) ** g
+EDGE_RS = (0.30, 0.55, 0.8)      # rust's share of that width: a0 + a1 x (time since the rust front / T1) ** g
+EDGE_LOSS, EDGE_RS = (0.22, 0.78, 0.8), (0.40, 0.50, 0.8)   # L2: the edge lines wider, rust their outer part from the front
+EDGE_FRESH = (0.0, 0.30, 0.85)   # L2: the edge rust fresh (bright) near its front: weight up to a2, fading out by rust age a1
+EDGE_DARK = (0.35, 0.75, 0.55)   # old edge rust darkens toward the dark scale: from rust age a0 to a1, at most a2
+# the top rail's top: water stands on it longest (the user, round K); it rusts along its length from Derelict on
+TOPBAND = False                  # L2: the top's failure is the coat's own clock (TOPFACE below), not the water rust's
+W_TOP_L = (1.5, 1.0, 1.7)        # top rail rows: upper (the top face and its arris), middle, lower (the drip line)
+C_TOP_L = 0.070                  # the top's seeds: onset c (K: 0.12)
+SEED_DX_TOP_L = (0.10, 0.25)     # m between them (K: 0.2-0.4)
+K_TOP_ALONG = 1.6                # rust's speed along the top (K: 1.0, as every rail)
+# L2: the top rail's top face: a skyward face, wet longest (rain, dew), the most UV: its coat breaks down along its length
+TOPFACE = True
+TOPF_SHARE = ((0.2, 0.0), (0.25, 0.06), (0.5, 0.32), (0.61, 0.58), (0.75, 0.74), (1.0, 0.92), (1.25, 0.99), (1.5, 1.0))
+TOPF_LAG = ((0.25, 0.55), (0.61, 0.70), (1.0, 0.80), (1.25, 0.85))   # thick rust builds on tops (only 20-50 % reads grey)
+C_TOPF, SEED_DX_TOPF = 0.030, (0.12, 0.35)   # its breaches: onset c (x 1 / its wetness), m apart along the row
+W_TOPF, K_TOPF = 2.2, 2.0                     # its wetness (skyward / vertical, BRANZ median) and its speed along the row
+# the runs: a stain carried down by the water, narrower than the bar (the user, round K: smaller)
+RUN_W0_L, RUN_WMIN_L = 0.38, 0.16   # the stripe's width below the head, narrowing to the tail, x the bar (K: 0.75, 0.40)
+# L3 (the user, round K: Derelict's bars "more substantial ... still needs more exposed. The metal gets exposed before
+# the rust can build"; research roundL A B1.4: 25 years after a repaint 95-100 % of the outward arrises have failed,
+# B4.2: the railing 35-65 % paint, 10-25 % dark bare, 20-40 % rust): the coat fails along nearly all of Derelict's
+# arrises, wider; the rust holds the outer part, the steel shows inward of it
+EDGE_SHARE = ((0.2, 0.0), (0.25, 0.05), (0.5, 0.55), (0.61, 0.88), (0.75, 0.95), (1.0, 0.99), (1.25, 1.0), (1.5, 1.0))
+EDGE_T1_Q = 0.90                 # the widening's time scale: the failure front's time at this quantile (L2: the share at
+#                                  rust 1.0, so raising that share narrowed every loss)
+EDGE_LOSS, EDGE_RS = (0.28, 0.80, 0.75), (0.45, 0.45, 0.75)
+# L3: the top rail's top (the user's drawing: rust nearly continuous along the top, 30-50 % of the rail's height down;
+# research A B4.3: the top face one ten-year row ahead of the bars; B3.4: 50-80 % of a bare top reads as rust)
+TOPF_SHARE = ((0.2, 0.0), (0.25, 0.06), (0.5, 0.50), (0.61, 0.88), (0.75, 0.95), (1.0, 0.99), (1.25, 1.0), (1.5, 1.0))
+TOPF_LAG = ((0.25, 0.55), (0.61, 0.78), (1.0, 0.85), (1.25, 0.90))
+TOPF_LOSS, TOPF_RS = (0.50, 0.60, 0.70), (0.55, 0.40, 0.70)
+# L3b (tuned over the dumped clock): the bars' widening on the 0.99 quantile, capped (5-15 % paint islands at Decayed,
+# research A B4.4), slower; the rust front later at Decayed (B4.2: 40-60 % rust, 30-45 % bare); the top on the 0.90
+EDGE_T1_Q, TOPF_T1_Q = 0.99, 0.90
+EDGE_LOSS, EDGE_LOSS_MAX, EDGE_RS = (0.30, 0.80, 0.90), 0.90, (0.48, 0.55, 0.90)
+TOPF_LOSS_MAX = 1.0
+EDGE_LAG = ((0.25, 0.50), (0.61, 0.62), (1.0, 0.75), (1.25, 0.88))
+# L3: the rooftop tank's stand (research roundL B2.9-B2.10: HDZ35 red rust on 30-70 % at 45 years; a painted stand has
+# missed 6-9 repaints): seeds along its members, as early as the feet
+ROOF_SEEDS = True
+C_ROOF, SEED_DX_ROOF = 0.05, (0.15, 0.35)
+C_ROOF, SEED_DX_ROOF, W_ROOF = 0.04, (0.10, 0.25), 2.0   # L3b: closer seeds; wetter (no shelter, every face wet)
 C_BRIGHT, C_BARE, C_DARK = lab_to_lin(LAB_BRIGHT), lab_to_lin(LAB_BARE), lab_to_lin(LAB_DARK)
 C_RUN_HEAD, C_RUN_TAIL = lab_to_lin(LAB_RUN_HEAD), lab_to_lin(LAB_RUN_TAIL)
 C_HEAD, C_TAIL = lab_to_lin(LAB_HEAD), lab_to_lin(LAB_TAIL)
@@ -309,7 +369,7 @@ def wetness(plane, metal, M):
     w[M["upright"] | M["other"]] = W_UP[2]
     d = np.where(np.isfinite(M["depth"]), M["depth"], 9.0)
     w = np.where(M["upright"], np.maximum(W_UP[2], W_UP[0] * np.exp(-d / W_UP[1])), w)
-    wt = W_TOP_K if TJOINT else W_TOP
+    wt = W_TOP_L if TOPBAND else W_TOP_K if TJOINT else W_TOP
     w = np.where(M["top"], wt[1], w)
     w = np.where(M["top"] & M["upper"], wt[0], w)
     w = np.where(M["top"] & M["lower"] & ~M["upper"], wt[2], w)
@@ -324,6 +384,12 @@ def wetness(plane, metal, M):
         wp = np.where(M["p_corner"], W_PANEL[1], np.where(M["p_bot"], W_PANEL[0],
                                                           np.where(M["p_edge"], W_PANEL[2], W_PANEL[3])))
         w = np.where(M["panel"], wp * sf, w)
+    return (w * expo_field(plane, (H, W)) * metal).astype(F32)
+
+
+def expo_field(plane, shape):
+    """Research rule 3: the exposure (storey, end bays, wind), 0.5-2."""
+    H, W = shape
     E = np.ones((H, W), F32)
     tr, gr = plane.get("top_row"), plane.get("ground_row")
     if tr is not None and gr is not None and gr > tr:
@@ -336,7 +402,7 @@ def wetness(plane, metal, M):
         E *= np.where(endb, EXPO[2], 1.0).astype(F32)[None, :]
     o = plane.get("orient")
     E *= EXPO[3] if o == "S" else EXPO[4] if o == "N" else 1.0
-    return (w * np.clip(E, 0.5, 2.0) * metal).astype(F32)
+    return np.clip(E, 0.5, 2.0).astype(F32)
 
 
 def _place(plane, metal, key):
@@ -405,12 +471,20 @@ def seeds(plane, metal, M, w, key):
                 T0[ys[i], xs[i]] = min(T0[ys[i], xs[i]], t)
                 s += r.uniform(dx[0], dx[1]) * ppm
 
+    if ROOF_SEEDS and plane.get("top_row") is not None:   # L3: the steel above the roof (the tank's stand): rain and sun on
+        roof = metal & (np.arange(H)[:, None] < int(plane["top_row"]))   # every face, its zinc gone by about 40 years
+        if roof.any():
+            sparse(roof & M["rail"], C_ROOF, SEED_DX_ROOF)
+            sparse(roof & ~M["rail"], C_ROOF, SEED_DX_ROOF, along_rows=False)
     if M["panel"].any():
         put(M["p_corner"], C_PANEL[1])                                   # each lower corner: one onset
         sparse(M["p_bot"], C_PANEL[0], (0.15, 0.30))
         sparse(M["p_edge"], C_PANEL[2], (0.4, 0.8))
         sparse(M["p_face"], C_PANEL[3], (0.8, 1.6))
-    sparse(M["top"] & M["upper"], C_TOP_K if TJOINT else C_TOP, SEED_DX["top"])
+    if TOPBAND:                                          # L: the top holds water longest: denser, earlier seeds
+        sparse(M["top"] & M["upper"], C_TOP_L, SEED_DX_TOP_L)
+    else:
+        sparse(M["top"] & M["upper"], C_TOP_K if TJOINT else C_TOP, SEED_DX["top"])
     sparse(M["bottom"] & M["upper"], C_BOTTOM, SEED_DX["bottom"])
     sparse(M["rail"] & M["lower"], C_LOWER_K if TJOINT else C_LOWER, SEED_DX["lower"])
     sparse(M["upright"] & ~M["joint"] & ~M["foot"], C_FACE, SEED_DX["face"], along_rows=False)
@@ -425,6 +499,8 @@ def arrival(metal, M, w, T0, ppm):
     ww = np.maximum(w, 1e-3)
     rail, pan = M["rail"], M["panel"]
     kh = np.where(rail, K_ALONG, np.where(pan, K_PANEL[0], K_ACROSS))
+    if TOPBAND and "top" in M:                           # L: along the top rail's top, faster
+        kh = np.where(M["top"] & M["upper"], K_TOP_ALONG, kh)
     kd = np.where(rail, K_RAIL_DOWN if TJOINT else K_ACROSS, np.where(pan, K_PANEL[1], K_DOWN))
     ku = np.where(rail, K_RAIL_UP if TJOINT else K_ACROSS, np.where(pan, K_PANEL[2], K_UP))
     ch = np.where(metal, dl / (V_SPREAD * ww * kh), inf).astype(F32)   # cost to enter a pixel sideways
@@ -455,6 +531,8 @@ def arrival_T(plane, metal, key):
     M = members(plane, metal)
     mc = M["closed"]                                     # spread over the gap-closed steel, rust on the steel
     w = wetness(plane, mc, M)
+    if ROOF_SEEDS and plane.get("top_row") is not None and globals().get("W_ROOF"):   # L3b: the roof's steel wetter
+        w = np.where(np.arange(w.shape[0])[:, None] < int(plane["top_row"]), w * W_ROOF, w).astype(F32)
     T0 = seeds(plane, mc, M, w, key)
     T = arrival(mc, M, w, T0, ppm)
     fin = metal & np.isfinite(T)
@@ -462,6 +540,169 @@ def arrival_T(plane, metal, key):
         return M, w, np.full(metal.shape, np.inf, F32)
     tie = 0.03 * float(np.median(T[fin])) * nz.gfield(metal.shape, 0.03 * ppm, key + ("rtie",))   # break ties
     return M, w, np.where(fin, T + tie, np.inf).astype(F32)
+
+
+def edge_domain(M):
+    """Round L: the uprights (bars and posts, their joints and feet), not the panels."""
+    return (M["upright"] | M["joint"]) & ~M["panel"]
+
+
+def top_domain(M):
+    """Round L2: the top rail's top row (its top face and outer arris), not the panels."""
+    return M["top"] & M["upper"] & ~M["panel"] & ~edge_domain(M)
+
+
+def edge_T(plane, metal, M, w, key):
+    """Round L: the first-arrival time of the coat's failure along the uprights' arrises: one onset per T (the joint
+    under the top rail), per bottom joint and per foot (c / wetness, as the rust seeds), then down the bar at K_EDGE[0],
+    up at K_EDGE[1], across a post at K_EDGE[2], at W_EDGE x the exposure, faster or slower per bar and along it
+    (lognormal, cells of EDGE_CELL_M). Independent of the amount. Returns (T, domain); inf off the domain."""
+    ppm = plane["ppm"]
+    H, W = metal.shape
+    metal = M.get("closed", metal)                       # L2: on the gap-closed steel, as the members (0.8 px bars alias
+    dom = edge_domain(M) & metal                         # into dashes: on the raw mask a fifth of the bars had no seed)
+    T = np.full((H, W), np.inf, F32)
+    if not dom.any():
+        return T, dom
+    from weather_measure import label
+    place = _place(plane, metal, key)
+    r = nz.rng(*key, "edge_seeds")
+
+    def put(m, c):
+        lab, n = label(m & dom)
+        if not n:
+            return
+        u = np.exp(SIG_EDGE_SEED * r.normal(size=n + 1)).astype(F32)
+        ys, xs = np.nonzero(lab)
+        ll = lab[ys, xs]
+        t = c / np.maximum(w[ys, xs], 1e-3) * u[ll] * place[ys, xs]
+        T[ys, xs] = np.minimum(T[ys, xs], t)
+
+    put(M["tjoint"], C_EDGE[0])
+    put(M["bjoint"], C_EDGE[1])
+    put(M["foot"], C_EDGE[2])
+    dom_t = top_domain(M) & metal if TOPFACE else np.zeros_like(dom)
+    if dom_t.any():                                      # L2: breaches along the top row (rows of pixels)
+        ys, xs = np.nonzero(dom_t)
+        order = np.lexsort((xs, ys))
+        ys, xs = ys[order], xs[order]
+        brk = np.flatnonzero((np.diff(ys) != 0) | (np.diff(xs) > 1)) + 1
+        for seg in np.split(np.arange(ys.size), brk):
+            if seg.size == 0:
+                continue
+            s_ = r.uniform(0, SEED_DX_TOPF[1] * ppm)
+            while s_ < seg.size:
+                i = seg[int(s_)]
+                t = C_TOPF / W_TOPF * np.exp(SIG_EDGE_SEED * r.normal()) * place[ys[i], xs[i]]
+                T[ys[i], xs[i]] = min(T[ys[i], xs[i]], t)
+                s_ += r.uniform(*SEED_DX_TOPF) * ppm
+    if C_EDGE_BREACH:                                    # L2: sparse late breaches along every upright
+        ys, xs = np.nonzero(dom)
+        order = np.lexsort((ys, xs))
+        ys, xs = ys[order], xs[order]
+        brk = np.flatnonzero((np.diff(xs) != 0) | (np.diff(ys) > 1)) + 1
+        for seg in np.split(np.arange(ys.size), brk):
+            if seg.size == 0:
+                continue
+            s_ = r.uniform(0, SEED_DX_BREACH[1] * ppm)
+            while s_ < seg.size:
+                i = seg[int(s_)]
+                t = C_EDGE_BREACH / max(float(w[ys[i], xs[i]]), 1e-3) * np.exp(SIG_EDGE_SEED * r.normal()) * place[ys[i], xs[i]]
+                T[ys[i], xs[i]] = min(T[ys[i], xs[i]], t)
+                s_ += r.uniform(*SEED_DX_BREACH) * ppm
+    lab, n = label(dom)
+    rb = nz.rng(*key, "edge_bar")
+    fb = np.exp(SIG_EDGE_BAR * rb.normal(size=n + 1)).astype(F32)[lab]
+    fa = np.exp(SIG_EDGE_AL * nz.gfield((H, W), EDGE_CELL_M * ppm, key + ("edge_al",), aniso=(1.0, 0.15))).astype(F32)
+    we = (W_EDGE * expo_field(plane, (H, W)) * fb * fa).astype(F32)
+    if dom_t.any():                                      # L2: the top row: its own wetness, along the row (cells across it)
+        ft = np.exp(SIG_EDGE_AL * nz.gfield((H, W), EDGE_CELL_M * ppm, key + ("topf_al",), aniso=(0.15, 1.0))).astype(F32)
+        we = np.where(dom_t, W_TOPF * expo_field(plane, (H, W)) * ft, we).astype(F32)
+    dl = 1.0 / ppm
+    inf = np.float32(np.inf)
+    cd = np.where(dom, dl / (V_SPREAD * we * K_EDGE[0]), inf).astype(F32)
+    cu = np.where(dom, dl / (V_SPREAD * we * K_EDGE[1]), inf).astype(F32)
+    ch = np.where(dom | dom_t, dl / (V_SPREAD * we * np.where(dom_t, K_TOPF, K_EDGE[2])), inf).astype(F32)
+    cd = np.where(dom_t, inf, cd).astype(F32)             # the top row and the bars do not cross
+    cu = np.where(dom_t, inf, cu).astype(F32)
+    dom = dom | dom_t
+    T = np.where(dom, T, inf).astype(F32)
+    Tt, cht = T.T, ch.T
+    for _ in range(N_SWEEP):
+        prev = T.copy()
+        for y in range(1, H):
+            np.minimum(T[y], T[y - 1] + cd[y], out=T[y])
+        for y in range(H - 2, -1, -1):
+            np.minimum(T[y], T[y + 1] + cu[y], out=T[y])
+        for x in range(1, W):
+            np.minimum(Tt[x], Tt[x - 1] + cht[x], out=Tt[x])
+        for x in range(W - 2, -1, -1):
+            np.minimum(Tt[x], Tt[x + 1] + cht[x], out=Tt[x])
+        if np.array_equal(prev, T):
+            break
+    return T, dom
+
+
+def _interp(a, table):
+    return float(np.interp(a, [p_[0] for p_ in table], [p_[1] for p_ in table]))
+
+
+def edge_cuts(estates, a, M_of=None):
+    """Round L: the building's coat clocks for rust amount a over [(T, domain)] of every plane: the coat's failure
+    front (EDGE_SHARE of the uprights' length), the rust front (EDGE_LAG of that share) and T1, the failure front at
+    rust 1.0 (the widening's time scale); L2: the same for the top rail's top row (TOPF_SHARE, TOPF_LAG), given each
+    plane's members in M_of (a list parallel to estates). None below the first share."""
+    def cuts(vals, table, lag, t1q=None):
+        sh = _interp(a, table) if a > table[0][0] else 0.0
+        if vals.size == 0 or sh <= 0:
+            return None
+        q = lambda f: float(np.quantile(vals, min(1.0, max(f, 1e-6))))  # noqa: E731
+        t1 = t1q if t1q else _interp(1.0, table)                                 # L3: a fixed quantile per domain
+        return q(sh), q(sh * _interp(a, lag)), max(q(t1), 1e-6)
+    vb, vt = [], []
+    for i, (T, d) in enumerate(estates):
+        Mi = M_of[i] if M_of is not None else None
+        dt = (top_domain(Mi) & d) if (Mi is not None and TOPFACE) else np.zeros_like(d)
+        vb.append(T[d & ~dt & np.isfinite(T)])
+        vt.append(T[dt & np.isfinite(T)])
+    cb = cuts(np.concatenate(vb) if vb else np.zeros(0), EDGE_SHARE, EDGE_LAG, globals().get("EDGE_T1_Q"))
+    ct = cuts(np.concatenate(vt) if vt else np.zeros(0), TOPF_SHARE, TOPF_LAG, globals().get("TOPF_T1_Q"))
+    if cb is None and ct is None:
+        return None
+    return {"bars": cb, "top": ct}
+
+
+def edge_maps(T, dom, cuts, M=None, laws=None):
+    """Round L: per pixel of the uprights (and, L2, the top rail's top row): the share of the member's width with the
+    coat gone (loss: the arrises first, widening with the time since the front passed), the share rusted (rs <= loss:
+    rust builds on the exposed steel behind the rust front) and the edge rust's age (0-1). cuts: edge_cuts' dict."""
+    H, W = T.shape
+    z = np.zeros((H, W), F32)
+    if cuts is None:
+        return z, z.copy(), z.copy()
+    if isinstance(cuts, dict):                           # L2: per domain
+        dt = (top_domain(M) & dom) if (M is not None and TOPFACE) else np.zeros_like(dom)
+        out = [z.copy(), z.copy(), z.copy()]
+        tl = (globals().get("TOPF_LOSS", EDGE_LOSS), globals().get("TOPF_RS", EDGE_RS), globals().get("TOPF_LOSS_MAX", 1.0))
+        bl = (EDGE_LOSS, EDGE_RS, globals().get("EDGE_LOSS_MAX", 1.0))                  # L3: each domain's own law
+        for sub, c, lw in ((dom & ~dt, cuts.get("bars"), bl), (dt, cuts.get("top"), tl)):
+            if c is None or not sub.any():
+                continue
+            parts = edge_maps(T, sub, c, laws=lw)
+            for k in range(3):
+                out[k] = np.where(sub, parts[k], out[k]).astype(F32)
+        return tuple(out)
+    T_pl, T_r, T_1 = cuts
+    fin = dom & np.isfinite(T)
+    fail = fin & (T <= T_pl)
+    v = np.clip((T_pl - T) / T_1, 0, None)
+    lo_, rs_, mx_ = laws if laws is not None else (EDGE_LOSS, EDGE_RS, globals().get("EDGE_LOSS_MAX", 1.0))
+    loss = np.where(fail, np.clip(lo_[0] + lo_[1] * v ** lo_[2], 0, mx_), 0.0)
+    rv = np.clip((T_r - T) / T_1, 0, None)
+    rus = fin & (T <= T_r)
+    rf = np.where(rus, np.clip(rs_[0] + rs_[1] * rv ** rs_[2], 0, 0.95), 0.0)
+    ue = np.where(rus, np.clip(rv / max(T_r / T_1, 1e-6), 0, 1), 0.0)
+    return loss.astype(F32), (loss * rf).astype(F32), ue.astype(F32)
 
 
 def cut(states, share):
@@ -679,7 +920,8 @@ def _runs_k(S, M, rust, u, a, ppm, key):
         ok = act & (t <= 1.0)
         op = oph * (1.0 - (1.0 - RUN_OPT) * t)
         sm = s / ppm                                  # m below the source
-        wd = np.where(sm <= RUN_HEAD_M, 1.0, RUN_W0 - (RUN_W0 - RUN_WMIN) * np.clip(t, 0, 1) ** 0.8)
+        w0_, wm_ = (RUN_W0_L, RUN_WMIN_L) if TOPBAND else (RUN_W0, RUN_WMIN)
+        wd = np.where(sm <= RUN_HEAD_M, 1.0, w0_ - (w0_ - wm_) * np.clip(t, 0, 1) ** 0.8)
         fade = np.clip((1.0 - t) / RUN_FADE, 0, 1)
         run_pk[y] = np.where(ok, op, 0.0)
         run_a[y] = np.where(ok, op * wd * fade, 0.0)
@@ -704,9 +946,10 @@ def _runs_k(S, M, rust, u, a, ppm, key):
     S["run_c"] = (C_RUN_HEAD + (C_RUN_TAIL - C_RUN_HEAD) * tt).astype(F32)
 
 
-def layer(plane, metal, a, share, key, pre=None, Ts=None):
+def layer(plane, metal, a, share, key, pre=None, Ts=None, edge=None):
     """The rust layer on the steel and the stains it drops on the paint below. pre: arrival_T's result;
-    Ts: the building's rust time (cut). Returns alpha (H, W), colour (H, W, 3), marks, state."""
+    Ts: the building's rust time (cut); edge (round L): (T, domain, cuts) of the coat's failure along the
+    uprights. Returns alpha (H, W), colour (H, W, 3), marks, state."""
     mask, ppm = plane["mask"], plane["ppm"]
     H, W = mask.shape
     acc = np.zeros((H, W), F32)
@@ -714,7 +957,14 @@ def layer(plane, metal, a, share, key, pre=None, Ts=None):
     marks = []
     S = rust_state(plane, metal, share, key, pre=pre, Ts=Ts)
     rust, u, w = S["rust"], S["u"], S["w"]
-    if not rust.any():
+    eT = None
+    if EDGE_ON and edge is not None and a > 0:            # round L: the coat's failure along the arrises
+        eT, edom, ecuts = edge
+        el, er, eu = edge_maps(eT, edom, ecuts, S["M"])
+        el, er, eu = el * metal, er * metal, eu * metal
+        S["edge_l"], S["edge_r"], S["edge_u"] = el.astype(F32), er.astype(F32), eu.astype(F32)
+        S["edge_top"] = ((top_domain(S["M"]) & edom) * metal).astype(F32) if TOPFACE else np.zeros((H, W), F32)   # L3
+    if not rust.any() and (eT is None or not (S["edge_l"] > 0).any()):
         return acc, col, marks, S
     sp = nz.gfield((H, W), 0.012 * ppm + 0.5, key + ("rspk",))
     front = nz.smoothstep(0.0, 0.12, u)                                 # speckled at the front, dense behind it
@@ -901,4 +1151,26 @@ def layer(plane, metal, a, share, key, pre=None, Ts=None):
                 info["kind"] = "rust_curtain"
                 marks.append(info)
     cap = np.where(rust, np.maximum(acc_steel, 0.92), 0.92) if DARK_OPAQUE else 0.92   # K11: dark scale stays opaque
-    return np.clip(acc, 0, cap).astype(F32), col, marks, S
+    acc = np.clip(acc, 0, cap).astype(F32)
+    S["rwat"] = rust.copy()                             # L: the water rust (R3 reads it), before the edges join
+    S["alpha_w"] = acc.copy()                           # the fine stage refines these; it places the edges itself
+    S["bare_w"] = S["bare_a"].copy()
+    if eT is not None and (S["edge_l"] > 0).any():      # round L: the edges' rust over the rust layer's alpha and colour,
+        el, er, eu = S["edge_l"], S["edge_r"], S["edge_u"]   # the exposed steel over the bare layer's (coverages)
+        ce = rust_colour(np.clip(eu, 0, 1), np.maximum(w, 1.0))
+        fr_ = (EDGE_FRESH[2] * (1.0 - nz.smoothstep(EDGE_FRESH[0], EDGE_FRESH[1], eu))
+               * nz.smoothstep(-0.6, 0.8, nz.gfield((H, W), 0.03 * ppm + 0.5, key + ("efr",))))[..., None]
+        ce = ce + (C_BRIGHT - ce) * fr_                   # L2: fresh at the front (lepidocrocite), dark behind
+        dk = (EDGE_DARK[2] * nz.smoothstep(EDGE_DARK[0], EDGE_DARK[1], eu)
+              * nz.smoothstep(-0.8, 0.6, nz.gfield((H, W), 0.03 * ppm + 0.5, key + ("edk",))))[..., None]
+        ce = ce + (C_DARK - ce) * dk
+        take = er > acc
+        col = np.where(take[..., None], ce, col).astype(F32)
+        acc = np.where(take, er, acc).astype(F32)
+        eb = np.clip((el - er) / np.maximum(1.0 - er, 1e-3), 0, 1)
+        S["bare_a"] = np.maximum(S["bare_a"], eb).astype(F32)
+        S["bcov"] = np.maximum(S["bare_a"] * (1.0 - acc), np.maximum(el - er, 0.0)).astype(F32)
+    else:
+        S["bcov"] = (S["bare_a"] * (1.0 - acc)).astype(F32)
+    S["rcov"] = np.maximum(rust.astype(F32), S.get("edge_r", np.zeros((H, W), F32))).astype(F32)
+    return acc, col, marks, S

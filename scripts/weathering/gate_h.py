@@ -223,7 +223,11 @@ def steel_rust(planes):
         L = np.nan_to_num(np.asarray(p["L_rust"], np.float64))
         dE = np.sqrt(((p["labw"][s].astype(np.float64) - p["labc"][s].astype(np.float64)) ** 2).sum(axis=1))
         ns += int(s.sum())
-        nr += int(((dE >= RUST_VISIBLE) & (np.abs(L[s]) > 1e-4)).sum())
+        shows = (dE >= RUST_VISIBLE) & (np.abs(L[s]) > 1e-4)
+        if "rcov" in p:                           # round L: by area (a rusted edge line covers part of its pixel)
+            nr += float(np.clip(np.nan_to_num(np.asarray(p["rcov"], np.float64)[s]), 0, 1)[shows].sum())
+        else:
+            nr += int(shows.sum())
         dsum += float(dE.sum())
         if "cls" in p:
             paint = np.isin(p["cls"], PAINTED)

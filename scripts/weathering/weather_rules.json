@@ -1,6 +1,6 @@
 {
  "name": "Facade weathering rules",
- "version": "1.8 (round K)",
+ "version": "1.9 (round L)",
  "about": "Numeric rules for building weathering, measured in facade space (metres) on a darkening map D = 1 - Y_weathered / Y_clean. A configuration is accepted only when every binding rule passes. Origins: U = the user's review notes (review 36), P = measured on the reference photos, L = building physics and the soiling literature, C = craft estimate (to recalibrate with picks).",
  "definitions": {
   "D": "darkening of albedo luminance against the same surface with no weathering: 0 clean, 0.10 = 10 % darker, negative = lighter",
@@ -145,6 +145,14 @@
    "E": 19.77,
    "label": "Derelict",
    "anchor": "U (round G): 'Worn currently is probably more like derelict levels of weathering... Worn becomes Derelict'"
+  },
+  "decayed": {
+   "age": 45,
+   "upkeep": 0.12,
+   "vacant": 25,
+   "E": 44.77,
+   "label": "Decayed",
+   "anchor": "U (round K): 'Good idea on the control. And also on the Derelict + 25 years': Derelict with 25 years vacant (the soiling clock's tables saturate at E 27.1)"
   }
  },
  "coverage": {
@@ -914,9 +922,9 @@
    "id": "R1",
    "family": "metal",
    "title": "Rust on steel by grade",
-   "measure": "the share of the railing steel (rails, posts, balusters; not aluminium sashes, and not flat steel panels such as doors, which R3 judges) where rust shows, a colour difference of 8 or more against clean (dE76; the rails' paint is darker than rust in places), against the rust amount",
+   "measure": "the share of the railing steel (rails, posts, balusters; not aluminium sashes, and not flat steel panels such as doors, which R3 judges) where rust shows, a colour difference of 8 or more against clean (dE76; the rails' paint is darker than rust in places), against the rust amount; from round L counted by area: each such pixel by the rust's coverage of it (an edge line on a 16 mm bar covers part of its 50 px/m pixel)",
    "pass": "within 0.5-2x the grade share: 5 % at 0.25 (Ri3-4), 10 % at 0.5 (Ri4), 20 % at 0.75 (Ri4-5), 40 % at 1.0 (Ri5), log-linear between; under 0.1 only an upper limit",
-   "origin": "U (round G: 'High rust side looks a little weak'); L (ISO 4628-3 rust grades: Ri3 1 %, Ri4 8 %, Ri5 40-50 %)",
+   "origin": "U (round G: 'High rust side looks a little weak'); L (ISO 4628-3 rust grades: Ri3 1 %, Ri4 8 %, Ri5 40-50 %); L (ISO 4628-3 grades are area shares)",
    "binding": true
   },
   {
@@ -932,16 +940,16 @@
    "id": "R3",
    "family": "metal",
    "title": "Rust follows the water",
-   "measure": "rusted steel (colour difference 8 or more against clean, as R1) by part of the steel's geometry: post feet (the lowest 0.1 m of posts standing on paint), joints (uprights within 0.04 m of a rail), rails, uprights within 0.3 m below a rail, and the other upright faces; flat steel panels (doors, pipe-shaft doors: the steel fills 75 % or more of a 0.2 m window) are not railing steel: the rust on them, by where it sits in each panel; Ts: each joint under the top rail together with the rail's underside corners beside it (the corners where the rail meets the bar), one T each; a T is rusted when any of its pixels is",
+   "measure": "rusted steel (colour difference 8 or more against clean, as R1) by part of the steel's geometry: post feet (the lowest 0.1 m of posts standing on paint), joints (uprights within 0.04 m of a rail), rails, uprights within 0.3 m below a rail, and the other upright faces; flat steel panels (doors, pipe-shaft doors: the steel fills 75 % or more of a 0.2 m window) are not railing steel: the rust on them, by where it sits in each panel; Ts: each joint under the top rail together with the rail's underside corners beside it (the corners where the rail meets the bar), one T each; a T is rusted when any of its pixels is; from round L on the water-driven rust only (the coat's failure along the arrises is R12's), except at the feet, where all rust counts; on the railings below the roof line (the steel above it, the tank's stand, is A7's)",
    "pass": "from rust 0.2 (Typical's 0.23 included): Ts rusted >= 60 % (>= 85 % from 0.5). From rust 0.25: feet rusted >= 40 % (>= 80 % from 0.5); the rails' rusted share >= 3x the other faces'; the other faces hold <= 10 % of all rust up to 0.75 and <= 25 % at 1.0; on panels (200 rusted pixels or more), 60 % or more of the rust in each panel's bottom quarter",
-   "origin": "U (round H: 'Rust would probably build along the top, drip down a little, gather along the bottom railing, and then drip down the vertical columns ... I wouldn't just expect the rust to grow radially around the existing rust between steps, but ... grow along the surfaces most affected by water and following the water's flow'); L (research weathering-rust-water §1: feet and pockets first, then joints and welds where 50-90 % of attacks start (Knudsen 2023), the top rail's face (horizontal steel corrodes 2-3x faster, BRANZ), the bottom rail, upright faces last); U (round J, rust at 0.25: 'the underside corners, like the corners of the \"T\" should be where rust gathers first from water pooling, rather than the top. The top would probably advance more with advanced wearing ... the rust would be like TrTrTrTr'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.4: edges and welds hold 50-90 % of corrosion starts, weld toes get 50-70 % of the flat film; paint's contact angle (70-78 deg) is over the 45 deg Concus-Finn limit of a 90 deg corner, so drops sit in the corner and it dries last); C (shares)",
+   "origin": "U (round H: 'Rust would probably build along the top, drip down a little, gather along the bottom railing, and then drip down the vertical columns ... I wouldn't just expect the rust to grow radially around the existing rust between steps, but ... grow along the surfaces most affected by water and following the water's flow'); L (research weathering-rust-water §1: feet and pockets first, then joints and welds where 50-90 % of attacks start (Knudsen 2023), the top rail's face (horizontal steel corrodes 2-3x faster, BRANZ), the bottom rail, upright faces last); U (round J, rust at 0.25: 'the underside corners, like the corners of the \"T\" should be where rust gathers first from water pooling, rather than the top. The top would probably advance more with advanced wearing ... the rust would be like TrTrTrTr'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.4: edges and welds hold 50-90 % of corrosion starts, weld toes get 50-70 % of the flat film; paint's contact angle (70-78 deg) is over the 45 deg Concus-Finn limit of a 90 deg corner, so drops sit in the corner and it dries last); C (shares); L (docs/redesign/research/railing-coat-failure.md §2: the edges fail by their thin film, the water rust by where water stays)",
    "binding": true
   },
   {
    "id": "R4",
    "family": "metal",
    "title": "Rust grows along the flow",
-   "measure": "the rust control's steps: the new rusted steel at each step that continues earlier rust along its member (0.3 m along a rail, 0.5 m down or 0.05 m up an upright) or starts at a foot or joint (a T counts with the rail's underside corners beside it, as R3 counts it); new rust creeping more than 0.05 m above earlier rust on an upright; the mean length of the rusted rail segments",
+   "measure": "the rust control's steps: the new rusted steel at each step that continues earlier rust along its member (0.3 m along a rail, 0.5 m down or 0.05 m up an upright) or starts at a foot or joint (a T counts with the rail's underside corners beside it, as R3 counts it); new rust creeping more than 0.05 m above earlier rust on an upright; the mean length of the rusted rail segments; from round L on the water-driven rust only (the edges grow by R12's clock)",
    "pass": "per step: >= 70 % continues or starts at a foot or joint; <= 10 % creeps up; the mean rusted rail segment x1.3 or more until the rails are 80 % rusted",
    "origin": "U (round H: 'Rust would probably build along the top, drip down a little, gather along the bottom railing, and then drip down the vertical columns ... I wouldn't just expect the rust to grow radially around the existing rust between steps, but ... grow along the surfaces most affected by water and following the water's flow'); M (research §2: paint creep is 0.1-3.5 mm a year, under a pixel, so growth is new sites on the same wet lines and longer segments, not rings); U (round J: the Ts' underside corners are 'where rust gathers first ... the rust would be like TrTrTrTr')",
    "binding": true
@@ -1005,8 +1013,8 @@
    "family": "peeling",
    "title": "Coatings fail in the standard amounts and kinds",
    "measure": "painted walls by preset: the flaked share of the painted wall (the peeling layer's alpha, ISO 4628-5 quantity); the share of the flaked area that reaches the concrete (type b; the rest shows an older coat, type a)",
-   "pass": "Kept 0 (<= 0.02 %); Typical <= 0.1 %; Worn 0.3-1 %; Derelict 3-15 %; type b <= 25 % at Worn, 30-60 % at Derelict (checked once the flaked share is 0.1 % or more)",
-   "origin": "U (round I: 'if this is a painted or coated surface, then paint cracks, chipping, and peeling exposing the concrete below'); L (docs/redesign/research/coatings-concrete-corrosion.md §2: ISO 4628-5:2022 classes 0.1/0.3/1/3/15 %; NILIM TN 1182: the multilayer finish's top coat peels before the main coat reaches the concrete); C (the mapping to presets)",
+   "pass": "Kept 0 (<= 0.02 %); Typical <= 0.1 %; Worn 0.3-1 %; Derelict 3-15 %; Decayed 25-50 %; type b <= 25 % at Worn, 30-60 % at Derelict, 50-75 % at Decayed (checked once the flaked share is 0.1 % or more)",
+   "origin": "U (round I: 'if this is a painted or coated surface, then paint cracks, chipping, and peeling exposing the concrete below'); L (docs/redesign/research/coatings-concrete-corrosion.md §2: ISO 4628-5:2022 classes 0.1/0.3/1/3/15 %; NILIM TN 1182: the multilayer finish's top coat peels before the main coat reaches the concrete); C (the mapping to presets); L (docs/redesign/research/decayed-preset-evaluation.md §1.4: Decayed is past ISO class 5, 25-50 % flaked, type b 50-75 %)",
    "binding": true
   },
   {
@@ -1031,25 +1039,25 @@
    "id": "R7",
    "family": "metal",
    "title": "The coating breaks before the steel rusts",
-   "measure": "railing steel at 50 px/m: bare metal (the bare-steel layer) as a share of the steel by preset, and the share of it at the hand zone (the top rail), the joints or next to rust. At 1 mm/px (wx_texcheck, the rails close-up): for rust patches of 2 cm or more with 1 cm or more of edge on painted steel, the share of that edge with exposed metal or lifted paint (a rim cannot form on the member's outline); at 1:1 (the rails close-up), the exposed metal's colour: the median L*, a*, b* of its albedo",
-   "pass": "bare metal 0.05-0.5 % of the steel at Typical, 0.3-2 % at Worn and Derelict, >= 60 % of it at the hand zone, joints or rust; on a rust sweep entry the share follows the control and only the placement clause binds; close-up: from rust 0.5, >= 50 % of patches have a rim on >= 30 % of their perimeter, and the exposed metal in them tarnished: median L* 38-48, a* 0 to +4, b* +2 to +8 (50 px or more)",
-   "origin": "U (round I: 'work in exposed metal here both around the edges of the rust and some exposed metal in general. Safe to assume it didn't just rust directly through the white enamel or coating right?'); L (docs/redesign/research/coatings-concrete-corrosion.md §3: edges, welds and thin peaks fail first; rust creeps under the film; docs/redesign/research/surface-detail-techniques.md §6: exposed metal or primer on 30-70 % of a patch's perimeter); C (shares); U (round J, the rails at arm's length: 'Should be a little darker, tarnished/worn'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.5: oxide over the metal, 60-80 % of it; L* 38-48, against round J's 55)",
+   "measure": "railing steel at 50 px/m: exposed steel (from round L its coverage: the bare-steel layer's and the coat's failure along the arrises not yet rusted) as a share of the steel by preset, and the share of it at the hand zone (the top rail), the joints or next to rust. At 1 mm/px (wx_texcheck, the rails close-up): for rust patches of 2 cm or more with 1 cm or more of edge on painted steel, the share of that edge with exposed metal or lifted paint (a rim cannot form on the member's outline); at 1:1 (the rails close-up), the exposed metal's colour: the median L*, a*, b* of its albedo",
+   "pass": "exposed steel 0.05-2 % of the steel at Typical, 0.4-6 % at Worn, 5-25 % at Derelict, 10-45 % at Decayed, >= 60 % of it at the hand zone, joints, rust or the coat's failure front; on a rust sweep entry the share follows the control and only the placement clause binds; close-up: from rust 0.5, >= 50 % of patches have a rim on >= 30 % of their perimeter, and the exposed metal in them tarnished: median L* 38-48, a* 0 to +4, b* +2 to +8 (50 px or more)",
+   "origin": "U (round I: 'work in exposed metal here both around the edges of the rust and some exposed metal in general. Safe to assume it didn't just rust directly through the white enamel or coating right?'); L (docs/redesign/research/coatings-concrete-corrosion.md §3: edges, welds and thin peaks fail first; rust creeps under the film; docs/redesign/research/surface-detail-techniques.md §6: exposed metal or primer on 30-70 % of a patch's perimeter); C (shares); U (round J, the rails at arm's length: 'Should be a little darker, tarnished/worn'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.5: oxide over the metal, 60-80 % of it; L* 38-48, against round J's 55); U (round K, the rails at arm's length: 'Better, but the rusting should be more substantial, and especially on the edges of each bar facing the outside. Also, still needs more exposed. The metal gets exposed before the rust can build. Just makes sense ... the idea is that there's little paint left, mostly exposed steel and rust'; round K, the rust control: 'The vertical rails still need more work'); L (docs/redesign/research/railing-coat-failure.md §4.2: dark bare 10-25 % at 25 years since a repaint, 30-45 % at Decayed)",
    "binding": true
   },
   {
    "id": "R8",
    "family": "metal",
    "title": "Rust runs down the bars",
-   "measure": "for each rusted T with 0.3 m or more of bar below it, the run on that bar from the T's lower end to the bottom rail or the foot (the run layer's alpha >= 0.12, about dE 5 on white paint; 1-2 px holes in the steel mask inside the member are crossed): its length as a share of the bar, whether it reaches 3 cm, the colour difference against clean paint in its top quarter over its lowest quarter; for bars whose run comes within 0.12 m of the bottom rail, whether there is a collar in the 5 cm above the rail",
-   "pass": "from rust 0.2 (the 0.25 bands below it): runs >= 3 cm below 40 / 70 / 85 / 90 / 90 % of rusted Ts at rust 0.25 / 0.5 / 0.6 / 0.75 / 1.0 (Derelict is 0.61); the median run 2-30 / 30-75 / 75-100 / 80-100 / 85-100 % of its bar (linear between); from rust 0.5, runs reaching 80 % of their bar >= 5 / 45 / 60 / 75 % at 0.5 / 0.6 / 0.75 / 1.0; head >= 1.3x the tail; a collar on >= 50 % of the bars whose run reaches the bottom rail (10 such bars or more). The runs are their own layer, so R1-R3 count corrosion only",
-   "origin": "U (round J: 'The vertical slats/posts are still too rust free. The rust for derelict should be running all the way down or almost al the way down'; 'There's still no rust going DOWN the vertical slats'); U (round I: 'If the water continually drips down the vertical rails you would think there would be vertical streaks of rust'); P (rust note S43, S44a: runs below joints, whole uprights at derelict); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.3: member-wide for 2-5 cm under the joint, then a stripe down the face with tide lines, ending in a drip or a collar; docs/redesign/research/coatings-concrete-corrosion.md §3: the uprights drain the top rail); C (shares)",
+   "measure": "for each rusted T with 0.3 m or more of bar below it, the run on that bar from the T's lower end to the bottom rail or the foot (from round L by the run's opacity >= 0.25: the narrower stripe covers less of the bar's 50 px/m pixel, and whether it reads is R8c's 1:1 test; 1-2 px holes in the steel mask inside the member are crossed): its length as a share of the bar, whether it reaches 3 cm, the colour difference against clean paint in its top quarter over its lowest quarter (from round L where the coat holds, on the steel); for bars whose run comes within 0.12 m of the bottom rail, whether there is a collar in the 5 cm above the rail",
+   "pass": "from rust 0.2 (the 0.25 bands below it): runs >= 3 cm below 40 / 70 / 85 / 90 / 90 % of rusted Ts at rust 0.25 / 0.5 / 0.6 / 0.75 / 1.0 (Derelict is 0.61); the median run 2-30 / 30-75 / 75-100 / 80-100 / 85-100 % of its bar (linear between); from rust 0.5, runs reaching 80 % of their bar >= 5 / 45 / 60 / 75 % at 0.5 / 0.6 / 0.75 / 1.0; head >= 1.3x the tail (from 20 runs with the coat holding at both ends); a collar on >= 50 % of the bars whose run reaches the bottom rail (10 such bars or more). The runs are their own layer, so R1-R3 count corrosion only",
+   "origin": "U (round J: 'The vertical slats/posts are still too rust free. The rust for derelict should be running all the way down or almost al the way down'; 'There's still no rust going DOWN the vertical slats'); U (round I: 'If the water continually drips down the vertical rails you would think there would be vertical streaks of rust'); P (rust note S43, S44a: runs below joints, whole uprights at derelict); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.3: member-wide for 2-5 cm under the joint, then a stripe down the face with tide lines, ending in a drip or a collar; docs/redesign/research/coatings-concrete-corrosion.md §3: the uprights drain the top rail); C (shares); U (round K, the rails at arm's length: 'the watery streaking from the rust doesn't look to bad if it weren't smaller, for rust being carried and deposited by water rather than direct rusting'); L (docs/redesign/research/railing-coat-failure.md §5: runoff is a thin deposit straight down from its source, 0.6-1.0x the source's width tapering to 0.3-0.6x, 15-40 % opaque)",
    "binding": true
   },
   {
    "id": "R9",
    "family": "colour",
    "title": "Dark old rust and bright new rust side by side",
-   "measure": "rusted steel from rust 0.5: the share in a dark class (L* <= 32) and a bright class (L* >= 46 and C* >= 30), where each sits (dark: where water stays: feet, joints, the bottom rail, rail tops and, from round K, the rails' drip line, the Ts' underside corners and the first 0.1 m of each bar below a T; bright: within 2 cm of a rust front), and the L* spread (p90 - p10) of all rust",
+   "measure": "rusted steel from rust 0.5 (from round L the water-driven rust, as R3 judges it; the coat's failure along the arrises is R12's): the share in a dark class (L* <= 32) and a bright class (L* >= 46 and C* >= 30), where each sits (dark: where water stays: feet, joints, the bottom rail, rail tops and, from round K, the rails' drip line, the Ts' underside corners and the first 0.1 m of each bar below a T; bright: within 2 cm of a rust front), and the L* spread (p90 - p10) of all rust",
    "pass": "dark 15-40 %, >= 60 % of it at those parts; bright 8-25 %, >= 60 % of it at fronts; L* spread >= 14",
    "origin": "U (round I: 'mix in some areas of darker intense rusting, and slightly brighter new wet rust'); L (rust note §6: fresh lepidocrocite L* about 56, old 28-34, magnetite 25.5; thick rust has an ochre outer and a dark inner layer, docs/redesign/research/coatings-concrete-corrosion.md §3); C; U (round J: the Ts' underside corners are 'where rust gathers first from water pooling'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.3-1.4: a dense collar under each joint, drops hanging under the rail)",
    "binding": true
@@ -1060,7 +1068,7 @@
    "title": "Derelict's top band and top corners carry the most",
    "measure": "exposed walls: mean D (arris rows left out) in the band 0.05-0.6 m under the wall top and in the top corners (within 1.5 m of a wall end and of the top), each over the wall mean; growth T2+ cover in the top corners over the rest of the wall; the share of the top edge (within 5 cm) where the coat is peeled",
    "pass": "from E 18: band >= 1.4x; corners 1.6-3x; corner growth >= 2x; top edge peeled on 15-50 % at Derelict and <= 5 % at Typical",
-   "origin": "U (round I, Derelict: 'Top edge and the top corners need a little bit more attention'); L (docs/redesign/research/coatings-concrete-corrosion.md §4: PCI DN-29, the top corners are the wettest part of a facade, up to 20-30x the face centre's rain; the top quarter takes 41-47 % of the driving rain; tops where water stays whiten and blister; corners carbonate 1.2-2x faster); C",
+   "origin": "U (round I, Derelict: 'Top edge and the top corners need a little bit more attention'); L (docs/redesign/research/coatings-concrete-corrosion.md §4: PCI DN-29, the top corners are the wettest part of a facade, up to 20-30x the face centre's rain; the top quarter takes 32-55 % of the driving rain (corrected in round L: Choi's 0.41-0.47 are the top quarter's catch ratios, not its share; docs/redesign/research/joint-cracks-tank-corners.md §3.30); tops where water stays whiten and blister; corners carbonate 1.2-2x faster); C",
    "binding": true
   },
   {
@@ -1102,17 +1110,17 @@
   {
    "id": "R10",
    "family": "metal",
-   "title": "Rails rust along the drip line, then the face, then the top",
-   "measure": "the top rails of railing panels (rails with a T, within 0.1 m of one): the rusted share (as R1) of the rail's lowest pixel row at 50 px/m (the drip line under it, 2 cm), its middle rows (the face) and its upper row (the top)",
-   "pass": "from rust 0.2: the drip line >= 35 / 60 / 75 / 90 % at rust 0.25 / 0.5 / 0.75 / 1.0 (linear between, the 0.25 band below it); the face >= 10 % from 0.75 and >= 50 % at 1.0; the top <= 10 % up to 0.75",
-   "origin": "U (round J: 'needs more horizontal rusting on the horizontal rails'; 'the horizontal railing needs more horizontal rusting growth between steps'; 'The top would probably advance more with advanced wearing'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.4: rails grow by new failures along the wet lines beside each joint, the underside and lower arris first, then up the front face; the top face has the thickest film and is rain-washed); C (the research's lower-arris bands 8-20 / 30-50 / 60-80 / >= 90 %, raised at 0.25 and 0.5 because the drip-line row at 50 px/m is 2 cm, not 8 mm)",
+   "title": "Rails rust along the drip line, then the top along its length",
+   "measure": "the top rails of railing panels (rails with a T, within 0.1 m of one): the rusted share (as R1) of the rail's lowest pixel row at 50 px/m (the drip line under it, 2 cm), its middle rows (the face) and its upper row (the top); from round L all rust on these rows (the water's and the coat's failure along the top)",
+   "pass": "from rust 0.2: the drip line >= 35 / 60 / 75 / 90 % at rust 0.25 / 0.5 / 0.75 / 1.0 (linear between, the 0.25 band below it); the face >= 10 % from 0.75 and >= 50 % at 1.0; the top <= 15 % up to rust 0.3, then >= 20 / 40 / 55 / 80 % at rust 0.5 / 0.61 / 0.75 / 1 (linear between)",
+   "origin": "U (round J: 'needs more horizontal rusting on the horizontal rails'; 'the horizontal railing needs more horizontal rusting growth between steps'; 'The top would probably advance more with advanced wearing'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.4: rails grow by new failures along the wet lines beside each joint, the underside and lower arris first, then up the front face; the top face later (round K's reading; round L's research found no source for it)); C (the research's lower-arris bands 8-20 / 30-50 / 60-80 / >= 90 %, raised at 0.25 and 0.5 because the drip-line row at 50 px/m is 2 cm, not 8 mm); U (round K, three balconies: 'see how much horizontal coverage there is along the top, especially the edge where the railing is most directly exposed to the elements? ... if rain lands, where do you think it'll sit the longest? On the top'); L (docs/redesign/research/railing-coat-failure.md §2: skyward bare steel corrodes 1.45-3.9x a vertical face (median about 2.2); after 25-30 years horizontal tops carry 2.3-2.7x the rust of vertical faces; the earlier claim that the top is rain-washed and rusts last has no support; §4.3: the top face one ten-year row ahead of the bars)",
    "binding": true
   },
   {
    "id": "R11",
    "family": "metal",
    "title": "Dense dark scale carries a rough sheen, in the material",
-   "measure": "railing steel's rust (as R1, panels left out): the sheen mask (alpha >= 0.5; exported as M_hi.A on steel) as a share of it; the share of the sheen in the dark class (albedo L* <= 32) and at the wet parts (feet, joints, the bottom rail, the rails' upper rows); the share of rusted steel whose albedo has b* < 0",
+   "measure": "railing steel's rust (as R1, panels left out): the sheen mask (alpha >= 0.5; exported as M_hi.A on steel) as a share of it; the share of the sheen in the dark class (albedo L* <= 32) and at the wet parts (feet, joints, the bottom rail, the rails' upper rows); the share of rusted steel whose albedo has b* < 0; from round L on the water-driven rust (the sheen lives on its thick scale)",
    "pass": "none below rust 0.5 (<= 0.1 %); <= 4 % at 0.55, 2-8 % at 0.75, 4-15 % at 1.0 (linear between); >= 90 % of it dark and >= 60 % at the wet parts (50 sheen pixels or more); <= 0.5 % of rusted steel with b* < 0. The sheen is the material's: F0 0.04 -> 0.08 (UE Specular 0.5 -> 1.0; Godot SPECULAR 0.5 -> 0.71) and roughness -> 0.55 under the mask, never blue in the albedo",
    "origin": "U (after round J: 'look into some subtle touches of blue rusting on the rust ... some parts actually develop a rough blue sheen on the darker rust surfaces. Although that may be better off as a material shader in unreal or whatever game engine inherits these'); L (docs/redesign/research/rust-blue-sheen.md §1-2: compact goethite, magnetite and hematite reflect 13-31 % at normal incidence against about 4 % for paint and loose rust, so dense scale mirrors the blue sky; magnetite forms under thick, wet rust); I (§5: split-sum sky arithmetic); P (the note's photo references); C (shares)",
    "binding": true
@@ -1130,9 +1138,63 @@
    "id": "N6",
    "family": "edges",
    "title": "Grooves and their lips are respected",
-   "measure": "the player's view of the north walkway's panel joint at 1 m (1,920 px/m; a 20 mm groove found from the capture depth): the flaked or chipped share of the lips (4 mm outside the groove's edges), the groove floor and the open face (3 cm or more from a groove); the share of the joint's length with a crack along the floor",
-   "pass": "from Typical: the lips >= 3x the open face (and >= 4 %); the floor <= 0.6x the open face + 2 points; a crack along >= 30 % of the joint at Worn and >= 60 % at Derelict; New and Kept: the crack on <= 10 %",
-   "origin": "U (round J, the north walkway at arm's length: 'The chipping should respect the channel. It probably wouldn't chip the same way as the raised surface. Either more or less. Also, I'd expect some more chipping along the edges of the channel ... that difference in topology/depth needs to be respected'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §2.3: paint pulls back to 50-70 % of the flat film at edges and lips take the knocks, 3-8x the open face's chips; paint over a moving joint cracks along it, 20-40 % of its length at Typical, 50-80 % at Worn, >= 80 % at Derelict); C",
+   "measure": "the player's view of the north walkway's panel joint at 1 m (1,920 px/m; a 20 mm groove found from the capture depth): the flaked or chipped share of the lips (4 mm outside the groove's edges), the groove floor and the open face (3 cm or more from a groove); the share of the joint's length with a crack along the floor; from round L the crack's path across a horizontal groove (its centroid per column, 1 mm steps): its deviation (std), direction changes per 10 cm, tortuosity, and its largest offset from the floor's middle",
+   "pass": "from Typical: the lips >= 3x the open face (and >= 4 %); the floor <= 0.6x the open face + 2 points; a crack along >= 30 % of the joint at Worn, >= 60 % at Derelict and >= 80 % at Decayed; the crack's path deviation 0.5-2.5 mm, 8-45 direction changes per 10 cm, tortuosity 1.02-1.1, never more than 5.5 mm from the floor's middle (locally jagged, straight overall); New and Kept: the crack on <= 10 %",
+   "origin": "U (round J, the north walkway at arm's length: 'The chipping should respect the channel. It probably wouldn't chip the same way as the raised surface. Either more or less. Also, I'd expect some more chipping along the edges of the channel ... that difference in topology/depth needs to be respected'); L (docs/redesign/research/member-rust-and-geometry-aware-wear.md §2.3: paint pulls back to 50-70 % of the flat film at edges and lips take the knocks, 3-8x the open face's chips; paint over a moving joint cracks along it, 20-40 % of its length at Typical, 50-80 % at Worn, >= 80 % at Derelict); C; U (round K, the walkway's groove: 'give it more of a jagged or zigzag pattern so it's not just a completely straight line if it is a crack. Still straight overall as a crack between seams, but locally more jagged'); L (docs/redesign/research/joint-cracks-tank-corners.md §1: real crack paths are 1.10-1.26x their straight length, self-affine at exponent 0.75-0.8, features about 5 mm along and 0.6 mm across; 1.03-1.07 of it shows at 0.5-1 mm per pixel; a working joint keeps 70 % or more of the cracks in its groove)",
+   "binding": true
+  },
+  {
+   "id": "R12",
+   "family": "metal",
+   "title": "The coat fails along the bars' edges before rust builds",
+   "measure": "the uprights at 50 px/m (bars and posts with their joints and feet; not flat panels): the share of their length where the coat has failed at the arrises (the coat-failure layer covers 2 % or more of the pixel's width), the share where rust has built on that failure, and their area as paint, exposed steel and rust (each pixel's coverages)",
+   "pass": "the failed length <= 10 % up to rust 0.25 (Typical keeps its bars whole); >= 25 / 75 / 85 / 92 / 97 % at rust 0.5 / 0.61 / 0.75 / 1 / 1.25 (linear between; Derelict is 0.614, Decayed 1.25); the failed length >= 1.3x the rusted length up to rust 1 (1.1x above): the steel shows before rust builds on it. Derelict's uprights: paint 35-60 %, exposed steel 15-35 %, rust 20-40 %; Decayed's: paint <= 25 %, exposed 25-50 %, rust 35-65 %. On a rust sweep entry the areas follow the control and only the length clauses bind",
+   "origin": "U (round K, the rails at arm's length: 'Better, but the rusting should be more substantial, and especially on the edges of each bar facing the outside. Also, still needs more exposed. The metal gets exposed before the rust can build. Just makes sense ... the idea is that there's little paint left, mostly exposed steel and rust'; round K, the rust control: 'The vertical rails still need more work'); L (docs/redesign/research/railing-coat-failure.md §1: a sharp arris carries 21-42 % of the flat film and rusted along 99 % of its length in the same test, against 6 % for a 2 mm radius; 95-100 % of a baluster's outward arrises failed 25 years after a repaint; §3: the bare spot rusts within days in the wet season, but on rain-washed vertical faces 60-90 % of it reads grey (thin dark rust, mill scale); §4: the railing 35-65 % paint, 10-25 % dark bare, 20-40 % rust 25 years after a repaint, 5-15 % / 30-45 % / 40-60 % at Decayed; the user's drawing: rust bands from both arrises, grey steel down the middle, paint as islands); C (the areas' bands)",
+   "binding": true
+  },
+  {
+   "id": "R12c",
+   "family": "metal",
+   "title": "The edges fail at the player's distance",
+   "measure": "the player's view of a railing at 1 m (the review's touch_rails window, 1,920 px/m): on each bar, the rows where the coat has failed along its edges (rust under 60 % of the bar's width): the share of the edge rust in the outer quarter of the width on either side; the bars with 3 cm or more of failed edge; the exposed steel's colour",
+   "pass": "from rust 0.5: >= 70 % of the edge rust in the outer quarters (uniform would be 50 %); bars with failed edges >= 25 / 45 / 60 / 80 / 90 % at rust 0.5 / 0.61 / 0.75 / 1 / 1.25 (linear between); the exposed steel tarnished as R7's close-up clause (50 px or more)",
+   "origin": "U (round K, the rails at arm's length: 'Better, but the rusting should be more substantial, and especially on the edges of each bar facing the outside. Also, still needs more exposed. The metal gets exposed before the rust can build. Just makes sense ... the idea is that there's little paint left, mostly exposed steel and rust'; round K, the rust control: 'The vertical rails still need more work'); L (docs/redesign/research/railing-coat-failure.md §1.1, §1.6: at 50 px/m a 16 mm bar is 0.8 px, so the edges' order (rust at the arris, exposed steel inward of it, paint in the middle) can only be judged at the player's scale; the bands from the arris onto each face reach 20-35 % of its width at Decayed); C",
+   "binding": true
+  },
+  {
+   "id": "A7",
+   "family": "material",
+   "title": "Every exterior surface weathers",
+   "measure": "each prop class on a plane (1,000 px or more): the FRP water tank, plastic downpipes and panels, the roof-edge band, signs, boards, fabric, aluminium sashes: its mean colour difference from clean (dE76) over the painted wall's around it (within 1 m, or the plane's for an isolated prop); the tank's stand (the steel above the roof, 300 px or more): its rust area",
+   "pass": "from E 8: each class 0.35-2.5x the wall (signs 0.25-2.5x; aluminium sashes 0.15-1.5x, smooth and often wiped); from E 18 the stand rusted over >= 25 % of it",
+   "origin": "U (round K, the presets: 'that roof cover thing on the top that I also circled in red also looks unusually clean. That one needs some attention'); L (docs/redesign/research/joint-cracks-tank-corners.md §2: the FRP tank's design life is 15 years, the makers replace it at about 25 and MLIT in year 26-30, so a 45-year tank is 1.5-3 lives old; unprotected GRP shows its glass fibres within about 5 years; galvanized panel bolts lose their zinc in 28-39 years of urban air, an HDZ35 stand rusts red at about 39 years; runs one per 0.2-0.5 m under the roof edge and each flange row); C (the ratios)",
+   "binding": true
+  },
+  {
+   "id": "F6",
+   "family": "gradients",
+   "title": "The top ends are never clean",
+   "measure": "each exposed front: the two top-end zones (within 8 m of a wall end and 10 m of the top; painted wall, arris rows left out): mean D over the wall mean",
+   "pass": "from E 14: >= 0.9x; from E 18 (Derelict): >= 1x",
+   "origin": "U (round K, the presets: 'The circled top left corner seems a little unusually clean to me under derelict'); L (docs/redesign/research/joint-cracks-tank-corners.md §3: CFD of a 100 m slab, catch ratio 1.45 at the top corner, the 0.4-0.6 contours bending down over the last 5-10 m of the length and the top 7-14 m; in humid, clean-air Japan algae soiling follows running rainwater and favours north walls, and only sun-baked walls stay clean, so a neglected danchi's top corner does not read as a clean patch); C",
+   "binding": true
+  },
+  {
+   "id": "Y1",
+   "family": "controls",
+   "title": "The years-vacant control moves the age layers together",
+   "measure": "the years-vacant steps (Derelict + 0 / 5 / 10 / 25 years): the painted wall's flaked share, the railing's rust (R1, by area), the uprights' failed length (R12), the wall's tone (mean D) and growth cover (T2+)",
+   "pass": "each step: the flaked share x1.2 or +2 points; the rust x1.2 or +5 points; the failed length x1.05 or +3 points (until 95 %); the tone and the growth never fall (by more than 0.005 and 0.01)",
+   "origin": "U (round K, a Decayed level: 'Good idea on the control. And also on the Derelict + 25 years'); L (docs/redesign/research/decayed-preset-evaluation.md §4: vacancy stops repaints and upkeep, so the coat's years and the soiling clock advance together; the age-driven layers at upkeep-0 rates); C (the step factors)",
+   "binding": true
+  },
+  {
+   "id": "Y3",
+   "family": "presets",
+   "title": "Decayed: the surface decays, the concrete mostly holds",
+   "measure": "from 20 years vacant: the painted wall's share showing decay (dirt at T3+, the coat flaked, or growth at T2+) and its share spalled (breaks, alpha 0.5 or more)",
+   "pass": "decay on >= 60 % of the painted wall; spalls on <= 10 %",
+   "origin": "U (round K: Decayed as 'Derelict + 25 years'); L (docs/redesign/research/decayed-preset-evaluation.md §1.5: 70-95 % of the painted wall shows decay at Decayed while spalls stay 3-10 %; demolition-scale loss breaks the user's rule that damage fits its story); C",
    "binding": true
   }
  ],
@@ -1753,6 +1815,128 @@
    "rule": "R10",
    "change": "the face clause binds from rust 0.75, as its text says (the gate had ramped it in from 0.5)",
    "why": "pipeline 99's Derelict (rust 0.614) failed R10 alone, its face 3.2 % rusted against the 4.6 % the ramp asked; the research's table keeps the front face's rust within the drip line's 2 cm row up to about 0.6 (docs/redesign/research/member-rust-and-geometry-aware-wear.md §1.4) "
+  },
+  {
+   "rule": "R12, R12c, A7, F6, Y1, Y3",
+   "change": "new rules (round L)",
+   "why": "the user's round-K notes on the rails (the edges facing out fail first and show steel before rust builds; the top rail's top), the presets (the tank and the top-left corner too clean) and a Decayed level as Derelict + 25 years vacant with a years-vacant control; bands from the research round (docs/redesign/research/railing-coat-failure.md, docs/redesign/research/joint-cracks-tank-corners.md) and docs/redesign/research/decayed-preset-evaluation.md, estimates tagged C"
+  },
+  {
+   "rule": "R1",
+   "change": "rust counted by area (each rusted pixel by the rust's coverage of it)",
+   "why": "the coat's failure along a 16 mm bar's arrises is a line 0.8 px wide at 50 px/m; counted whole it would read as a fully rusted pixel and R1's grade would follow the edges' length, not the rusted area the ISO grades measure. Pipeline 102: rust by area 5.2 % / 7.6 % / 26.6 % of the railing steel at Typical / Worn / Derelict (bands 2.1 %-8.3 % / 2.9 %-11.5 % / 6.9 %-27.4 %)."
+  },
+  {
+   "rule": "R3, R4",
+   "change": "judged on the water-driven rust only",
+   "why": "the coat's failure along the arrises has its own clock and rule (R12); counted with the water rust it would fill R3's other faces and R4's 'continues along its member' with edge lines that follow the film, not the water. Pipeline 102: with the water rust alone the other faces hold 0.9 % of the rust at Worn and 2.7 % at Derelict (at most 10 %); the rails' share 16 % against the faces' 1.0 % at Derelict."
+  },
+  {
+   "rule": "R3",
+   "change": "the feet clause counts all rust at the feet; the railings below the roof line only",
+   "why": "pipeline 102 failed R3 on Worn, Derelict and four rust steps. The panel clause read the tank's stand: round L rusts the steel above the roof on every face (A7, docs/redesign/research/joint-cracks-tank-corners.md §2), and its flat beams pass for panels, so the rust in panels' bottom quarters fell from 0.80 to 0.47 at Derelict; the railings' own panels hold 0.83-0.92. With the stand left out, the feet read the water rust alone (0.388 at rust 0.25, 0.781 at 0.5) though 0.420 and 0.991 of them are rusted: the arris rust reaches the feet too, and round K, which counted all rust, read 0.438 and 0.824. The water-only count stays for the rails, the other faces and the Ts, which it was meant for. Pipeline 102, re-gated: feet rusted 42 % at rust 0.25, 99 % at 0.5, 64 % at Worn, 100 % at Derelict (need 40 % / 80 %); rust in the railing panels' bottom quarter 90 % at Worn and 86 % at Derelict (need 60 %)."
+  },
+  {
+   "rule": "R7 (texture check)",
+   "change": "the exposed metal's colour read where it still shows",
+   "why": "the arris pass (R12) draws its rust over the rust patches' metal rings after the check records them, so from rust 1.0 the 'metal' it read was rust (a* 13, b* 18; round K: a* 2, b* 4.5 at 1.0). The metal it measures is now the ring the arris rust left uncovered; the band is unchanged. Pipeline 102, re-checked: the exposed metal at 1 mm/px reads L* a* b* (42, 1.9, 4.5) / (42, 2, 4.5) / (42.6, 1.5, 4.5) / (42.6, 1.5, 4.5) at rust 0.5 / 0.75 / 1.0 / 1.25."
+  },
+  {
+   "rule": "L3 (rust control)",
+   "change": "the rust control follows an even-looking curve over the rust clock (controls.rust): its steps 0.2-1.0 set rust 0.25, 0.38, 0.51, 0.75, 1.0; past 1.0, years vacant",
+   "why": "pipeline 102's rust sweep on even steps failed L1 and L3: the coat now fails along the bars' edges mostly between rust 0.25 and 0.75 (R12, from the research's clock), so the rust layer's coverage grew x2.75, x1.96, x1.39, x1.16 and its mean x2.33, x1.36, x1.41, x1.10 per step (evenness 2.37 and 2.11 against 1.4 and 1.5); the last step widened the frontier by x1.16 against L1's x1.25. That is the user's round-F complaint ('the jump to 0.5 is pretty strong, but the jump to 0.75 and 1 feel smaller'), fixed as round F fixed the stain control: by the control's curve, not by the rule; the presets keep their amounts. A curve to rust 1.25 passed L1 and L3 but failed R4: from 0.75 its last step's new rust continued along the flow at 0.654 (needs 0.70); the control ends at Ri5 and years vacant go past it. Pipeline 102, on the curve (rust 0, 0.25, 0.38, 0.51, 0.75, 1 at the control's steps): coverage x1.73, x1.65, x1.89, x1.39 and mean x1.69, x1.41, x1.33, x1.41 per step (evenness 1.36 and 1.27), the frontier widening T2+ 0.0058 -> 0.0100; T2+ 0.0100 -> 0.0164; T2+ 0.0164 -> 0.0311; T2+ 0.0311 -> 0.0432 per step (L1 passed, L3 passed)."
+  },
+  {
+   "rule": "N6 (texture check)",
+   "change": "the crack's path is measured (the groove's direction reaches the check), and N6 fails where a crack is drawn but its path cannot be measured",
+   "why": "the fine stage handed the check the groove's lip, floor, under-face, distance and wall but not its direction, and the path clause runs only with it: pipeline 102's N6 passed every build without measuring the path. A broken measurement is a failure, never a pass. Pipeline 102, re-checked at 1:1: tortuosity 1.058 / 1.051 / 1.051, deviation 0.76 / 1.3 / 1.34 mm, 30.8 / 23.9 / 23.7 direction changes per 10 cm, at most 3.39 / 3.39 / 3.39 mm from the groove's middle (Typical / Worn / Derelict)."
+  },
+  {
+   "rule": "R10",
+   "change": "the top rail's top rusts along its length from Worn on (it was <= 10 % up to rust 0.75); all rust on the rail rows counts",
+   "why": "the user's round-K drawing and note ('if rain lands, where do you think it'll sit the longest? On the top'); round K's note that the top 'has the thickest film and is rain-washed, so it rusts last' came from the member-rust note, and the research round found no support for it (docs/redesign/research/railing-coat-failure.md §2: skyward steel corrodes about 2.2x a vertical face; tops carry 2.3-2.7x the rust after 25-30 years). Pipeline 102: the top rail's top row rusted 4 % / 36 % / 76 % / 84 % / 91 % at rust 0.25 / 0.5 / 0.75 / 1.0 / 1.25; Derelict 68 %, Worn 9 %."
+  },
+  {
+   "rule": "R10 (generator)",
+   "change": "the top face fails by the coat's own clock (a second coat-failure domain), not by a stronger top in the water rust",
+   "why": "emulated, a stronger top in the water rust took the 0.25 step's share from the feet (R3's feet 27-36 % against 40 %): the water rust is one cut over the building's railing steel, so a band anywhere moves the rest. A skyward face's coat breaks down by its own wetness, dew and UV, like the arrises by their thin film. Pipeline 102: with the top on its own clock the feet keep 42 % at rust 0.25 (R3 needs 40 %) while the top row reaches 4 %."
+  },
+  {
+   "rule": "R7",
+   "change": "the exposed steel by its coverage, with the coat's failure along the arrises; bands per preset raised and Decayed's added",
+   "why": "the user's round-K note ('still needs more exposed. The metal gets exposed before the rust can build'); round K's 0.3-2 % at Derelict was the bare-steel layer's chips alone. The research's 25-year row has 10-25 % dark bare over the whole railing (docs/redesign/research/railing-coat-failure.md §4.2). Pipeline 102: exposed steel 0.7 % / 2.0 % / 12.6 % of the railing steel at Typical / Worn / Derelict (bands 0.1 %-2.0 % / 0.4 %-6.0 % / 5.0 %-25.0 %)."
+  },
+  {
+   "rule": "R8",
+   "change": "a run's extent by its opacity (>= 0.25); its head and tail sampled on the steel where the coat holds, from 20 such runs",
+   "why": "the runs are narrower this round (the user's 'smaller'): a stripe 0.16-0.38 of the bar wide covers part of the bar's 50 px/m pixel, so the run layer's alpha (its coverage) fell under 0.12 on runs that read at 1:1 (R8c); the collar pools at an opacity of 0.27. Where the coat has failed along the bar (R12) the composite's colour is the edges', not the run's, so the head-over-tail ratio is read where the coat holds; at Derelict that leaves few runs, and on a 1-2 px hole in the steel mask it read the clean colour (0.0). Pipeline 102: runs below 72 % / 95 % / 99 % of rusted Ts at Typical / Worn / Derelict, median 5 % / 12 % / 86 % of the bar; at 1:1 the runs read on 36 % / 55 % / 86 % of the bars' length (R8c)."
+  },
+  {
+   "rule": "R9, R11",
+   "change": "judged on the water-driven rust, as R3 and R4",
+   "why": "emulated with the coat's failure along the arrises, the edges made most of the rusted steel from rust 0.75 (the uprights 42 % rust by area): R9's bright share read 5.8 % and R11's sheen 1.96 % of all rust, while both rules place their classes where water stays (dark scale at feet, joints and rail tops, the sheen on it, bright rust at the water rust's fronts) and the generator cuts the sheen over the water rust. A coverage filter (pixels 60 % rust or more) left the bright share at 5.8 %: the edges' rust is mostly mid and dark, as the research has it on rain-washed vertical faces (docs/redesign/research/railing-coat-failure.md §3: thin dark rust, 0-30 % of a bare spot orange). The edges are judged by R12. Pipeline 102: at Derelict the water rust is 37 % dark scale (93 % of it at the wet parts) and 11.5 % bright (99 % at the fronts)."
+  },
+  {
+   "rule": "N6",
+   "change": "the crack's path bands from the research (they were placeholders)",
+   "why": "the user's round-K note asked for a locally jagged crack, straight overall; the research round gives visible tortuosity 1.03-1.07 at render scale and offsets within 3 mm of the groove's middle along most of the joint, 5 mm at most (docs/redesign/research/joint-cracks-tank-corners.md §1). Pipeline 102: the groove's crack along 26 % / 95 % / 96 % of the joint at Typical / Worn / Derelict."
+  },
+  {
+   "rule": "N6 (generator)",
+   "change": "the crack's path a self-affine sum of octaves (1.25-100 mm), soft-limited at 4 mm",
+   "why": "round L's first crack drew a hashed knot every 2-7 mm with 1.1 mm of deviation, twice the research's 0.6 mm per 5 mm, and a single slow drift; the octaves follow the measured scaling (exponent 0.75 to 10 mm, 0.4 above), the small ones at 1.5x for the user's zigzag: tortuosity 1.046 (1.035-1.055 over 20 seeds). Pipeline 102, re-checked at 1:1: tortuosity 1.058 / 1.051 / 1.051, deviation 0.76 / 1.3 / 1.34 mm, 30.8 / 23.9 / 23.7 direction changes per 10 cm, at most 3.39 / 3.39 / 3.39 mm from the groove's middle (Typical / Worn / Derelict)."
+  },
+  {
+   "rule": "P1",
+   "change": "Decayed's band (25-50 % flaked, type b 50-75 %)",
+   "why": "docs/redesign/research/decayed-preset-evaluation.md §1.4. Pipeline 102: flaked 0.7 % at Worn and 3.8 % at Derelict, type b 20 % and 43 %. Decayed was built but not accepted this round."
+  },
+  {
+   "rule": "F5",
+   "change": "the origin's driven-rain share corrected (32-55 %, not 41-47 %)",
+   "why": "docs/redesign/research/joint-cracks-tank-corners.md §3.30: the 41-47 % came from Choi's table read as shares; they are catch ratios of the top-centre quarter at 10 m/s. The rule's bands are unchanged."
+  },
+  {
+   "rule": "F6 (generator)",
+   "change": "the top-end zone 8 m along by 10 m down, and its macro tone floored at the wall's mean (as the splash zone's)",
+   "why": "the first round-L build failed F6 on the S front's left zone, 0.956 against 1.0, while the right read 1.396: the soiling layer alone differed (0.96x against 1.43x the wall), where a light patch of the plane's macro tone sat on the left top. The zone's size follows the CFD (docs/redesign/research/joint-cracks-tank-corners.md §3: the last 5-10 m, the top 7-14 m). Pipeline 102: the south front's top-end zones 0.94x / 1.20x (left / right) of the wall's mean dirt at Worn and 1.23x / 1.27x at Derelict."
+  },
+  {
+   "rule": "R12 (generator)",
+   "change": "Derelict's coat failure along nearly all of its arrises (88 % of the uprights' length, was 62 %), wider, with steel inward of the rust",
+   "why": "the first round-L Derelict close-up still had bars white for 0.4 m and showed 15 % grey steel at 1:1 (paint 54 %), against the user's note and the research's 25-year row (outward arrises 95-100 % failed). The widening's time scale is now a fixed quantile of the failure times: tied to the share at rust 1.0, raising that share had narrowed every loss. Pipeline 102: the coat failed along 15 % of the uprights' length at Worn and 87 % at Derelict; Derelict's uprights 48 % paint / 30 % exposed / 26 % rust by area; at 1:1, 99 % of Derelict's edge rust in the bars' outer quarters."
+  },
+  {
+   "rule": "R10 (generator)",
+   "change": "the top row's failure held down the top rail at the fine grid",
+   "why": "the close-up drew the top band at about a third of its depth: the 50 px/m top row's values faded within one coarse pixel when upsampled, so the band's lower edge rose toward the arris. Pipeline 102: the drip line (lowest row) 80 % and the top row 68 % at Derelict."
+  },
+  {
+   "rule": "A7 (generator)",
+   "change": "the tank's streaks start under its top edge and flange rows; a yellowed grey-tan film; grime under the flanges; rust runs under most bolts; the stand seeded along its members",
+   "why": "round L's first tank drew a stretched noise over its whole face (a regular curtain) and its stand carried 10 % rust; the research's tank (docs/redesign/research/joint-cracks-tank-corners.md §2) has runs one per 0.2-0.5 m from the roof edge and the flanges, rust under 70-100 % of the bolts, and a stand 30-70 % red at 45 years. Pipeline 102: at Derelict the tank's colour change 0.86x the wall's; the stand rusted over 71 % / 62 % / 49 %."
   }
- ]
+ ],
+ "controls": {
+  "about": "A control's user-facing steps and the amount each sets. A control's steps look even (L3, the user's round-F rule); where a layer's clock is steep the control follows a curve over it, and the presets keep their own amounts.",
+  "rust": {
+   "control": [
+    0.0,
+    0.2,
+    0.4,
+    0.6,
+    0.8,
+    1.0
+   ],
+   "rust": [
+    0.0,
+    0.25,
+    0.38,
+    0.51,
+    0.75,
+    1.0
+   ],
+   "note": "round L: the coat fails along the bars' edges mostly between rust 0.25 and 0.75 (the research's clock), so the curve spreads that range over the control's middle; piecewise linear between the points. It ends at rust 1.0, the standards' worst class (Ri5); years vacant carry rust past it (Decayed 1.24). Typical (0.23) sits at 0.18 on it, Worn (0.30) at 0.28, Derelict (0.61) at 0.69"
+  }
+ }
 }

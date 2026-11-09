@@ -106,13 +106,23 @@ def clock(age, upkeep):
     return r, r + CLOCK_KEEP * (age - r)
 
 
+# round L: years vacant on top of a preset (decayed-preset-evaluation.md §4): no repaint and no upkeep, so the coat's years
+# and the soiling clock advance by V (the E tables saturate at E 27.1, the old Neglected anchor); the age-driven layers
+# advance at upkeep-0 rates per year; damage holds (its geometry is round D3's)
+VAC_RATE = {"rust": 0.025, "efflorescence": 0.008, "cracks": 0.0, "wear": 0.014, "damage": 0.0, "fading": 0.004}   # cracks and damage held: the crack tracer (D2) and damage geometry (D3) come later; webbing was rejected
+VAC_MAX = {"rust": 1.5}       # rust past 1.0 is past ISO Ri5 (R1's top band); the rest stop at 1
+
+
 def auto_amounts(cfg):
     age, up = cfg["age"], cfg["upkeep"]
     R, E = clock(age, up)
+    V = float(cfg.get("vacant", 0.0) or 0.0)
+    if V > 0:                                          # round L: vacant: no repaint
+        R, E = R + V, E + V
     a = {k: float(np.interp(E, AUTO_E, v)) for k, v in AUTO.items()}
     care = 1.0 + 0.6 * (0.5 - up)                     # neglect pushes the age-driven layers
     for k, v in AUTO_A.items():
-        a[k] = float(np.clip(np.interp(age, AUTO_AGE, v) * care, 0, 1))
+        a[k] = float(np.clip(np.interp(age, AUTO_AGE, v) * care + VAC_RATE.get(k, 0.0) * V, 0, VAC_MAX.get(k, 1.0)))
     a["peeling"] *= float(np.clip((0.8 - up) / 0.6, 0, 1.5))
     if PEEL_BY_COAT:                        # round J: the coat's age decides (research coatings §2)
         a["peeling"] = float(np.interp(R, PEEL_COAT_R, PEEL_COAT_A))
@@ -1207,6 +1217,25 @@ def plane_zones(plane):
     return plane["_zones"]
 
 
+F6_ON = True
+F6_E = (12.0, 19.0)         # round L: the top-end zone comes in from Typical-Worn to Derelict (soiling clock E)
+F6_K = 0.9                  # its excess in the soiling field at its peak (the top corner)
+F6_M = (6.0, 6.0)           # its reach from the wall's end and from its top (m): the zone where driven rain is highest
+F6_M = (8.0, 10.0)          # L3 (research roundL B3.2: the last 5-10 m of the length, the top 7-14 m)
+F6_FLOOR = True             # L3: the zone never cleaner than the wall: its macro tone floored at the mean
+
+
+def top_end_zone(plane):
+    """Round L: the top-end zone of each exposed wall: exp(-d_end / F6_M[0]) x exp(-d_top / F6_M[1]), 1 at the top
+    corner (cached per plane). Driven rain peaks at the top corners and stays high along the top and the ends."""
+    if "_tez" in plane:
+        return plane["_tez"]
+    dtop, dend, _, _ = plane_zones(plane)
+    z = np.where(dtop >= 0, np.exp(-np.clip(dtop, 0, None) / F6_M[1]) * np.exp(-np.clip(dend, 0, None) / F6_M[0]), 0.0)
+    plane["_tez"] = (z * plane["mask"]).astype(F32)
+    return plane["_tez"]
+
+
 def zone_terms(plane, E):
     """(band, corner, icorner, f5): the top band (0.05-0.6 m under the top), the top corners (1.5 x 1.5 m),
     the inside-corner strips, and the F5 weight of this clock."""
@@ -1292,6 +1321,8 @@ def soiling_field(plane, F, cfg, E):
         g7_ = float(nz.smoothstep(8.0, 12.0, E))
         g7k = G7_K + G7_KD * float(nz.smoothstep(14.0, 20.0, E))
         exc = exc + f5_ * (F5_K[0] * band_ + F5_K[1] * corner_) + g7_ * (g7k * icn_ + G7_REC * recess_of(plane))
+        if F6_ON:                                             # round L: the top-end zone, wider than F5's corner
+            exc = exc + float(nz.smoothstep(F6_E[0], F6_E[1], E)) * F6_K * top_end_zone(plane)
     if XING_SOIL > 0 and E > 14.0:
         exc = exc + XING_SOIL * float(nz.smoothstep(14.0, 20.0, E)) * xing_field(plane)
     phys = 0.70 + 0.50 * exc                                  # half as tone, half as deposits
@@ -1311,6 +1342,9 @@ def soiling_field(plane, F, cfg, E):
         reach, ftex, fspk, fg = foot_splash(plane, F, sh, E)
         footw = np.exp(-np.clip(hf, 0.0, None) / reach)          # the splash zone: 1 at the foot, fading up
         mac = mac * (1.0 + FOOT_SPLASH * footw)                   # splash and soil at the foot (F3), ragged reach
+    if ZONE_ON and F6_ON and F6_FLOOR:                        # L3: the top-end zone is never cleaner than the wall (a light
+        tz = float(nz.smoothstep(F6_E[0], F6_E[1], E)) * np.clip(top_end_zone(plane) / np.exp(-1.0), 0.0, 1.0)
+        mac = mac * (1.0 - tz) + np.maximum(mac, 1.0) * tz      # macro patch there read as a clean corner)
     tone = g * phys * mac                                      # smooth: sets the greying (A0)
     m = plane["mask"]
     tm = max(float(tone[m].mean()), 1e-6)
@@ -1914,10 +1948,13 @@ def layer_rust(plane, F, cfg, a, key, spalls=None, flow=None):
         metal = plane["steel"] if plane.get("steel") is not None else cls == 7
         if metal.any():
             import rust_flow as rfl
-            pre, Ts = flow if flow is not None else (None, None)          # the building's clock (Builder)
-            acc_r, flow_col, mk, _st = rfl.layer(plane, metal, a, rust_share(a), key, pre=pre, Ts=Ts)
+            pre, Ts = (flow[0], flow[1]) if flow is not None else (None, None)   # the building's clock (Builder)
+            edge = flow[2] if flow is not None and len(flow) > 2 else None     # L: the edge front's clock
+            acc_r, flow_col, mk, _st = rfl.layer(plane, metal, a, rust_share(a), key, pre=pre, Ts=Ts, edge=edge)
             cap_r = np.maximum(acc_r, 0.92).astype(F32)            # K11: the flow layer's opaque dark scale kept
-            plane["_rust_extra"] = {k_: _st.get(k_) for k_ in ("run_a", "run_c", "run_pk", "bare_a", "bare_c", "u", "sheen")}   # J; K: run_pk, u, sheen
+            plane["_rust_extra"] = {k_: _st.get(k_) for k_ in ("run_a", "run_c", "run_pk", "bare_a", "bare_c", "u", "sheen",
+                                                               "rwat", "alpha_w", "bare_w", "edge_l", "edge_r", "edge_u", "edge_top",
+                                                               "rcov", "bcov")}   # J; K: run_pk, u, sheen; L: the edges
             marks.extend(mk)
             # spall bleeds (acc so far, plain rust colour) under the flow layer
             c_sp = np.array(COL["rust"], F32)
@@ -2902,6 +2939,7 @@ def dirt_tint(name, tf):
 # where the film is gone, on the ISO 4628-5 flaking quantity grades (1 = 0.1 %, 3 = 1 %, 4 = 3 %, 5 = 15 %).
 PEEL_ON = True              # J15: on by default
 PEEL_AREA = ((0.08, 0.001), (0.30, 0.010), (0.55, 0.035), (1.0, 0.15))
+PEEL_AREA = ((0.08, 0.001), (0.30, 0.010), (0.55, 0.035), (1.0, 0.15), (1.3, 0.30))   # L: past ISO class 5 when vacant
 PEEL_W = (("chan", 0.15), ("crack", 0.45), ("effl", 0.20), ("edge", 0.25), ("base", 0.35), ("joint", 0.20),
           ("top", 0.25))
 PEEL_SIGMA = 1.0            # the adhesion defects' spread (lognormal patchiness)
@@ -2917,6 +2955,8 @@ PEEL_B_W = 0.02                 # J21: the type split's half-width (score std): 
 PEEL_BY_COAT = True         # J6: the amount from the years since the last repaint (Kept 4.7, Typical 5.8, Worn 10.3,
 PEEL_COAT_R = (5.0, 6.0, 10.0, 15.0, 20.0, 30.0)     # Derelict 14.6): stage 2 (cracks, peels) from 10-15 years,
 PEEL_COAT_A = (0.0, 0.05, 0.25, 0.60, 0.85, 1.0)     # stage 3 after about 20 unmaintained (NILIM, research)
+PEEL_COAT_R = PEEL_COAT_R + (40.0,)                  # round L: 40 coat years (Decayed 39.6): 30 % flaked, decayed-
+PEEL_COAT_A = PEEL_COAT_A + (1.3,)                   # preset-evaluation.md §1.4 (25-50 %, past ISO class 5)
 PEEL_B_SHARE = ((0.0, 0.15), (0.30, 0.20), (0.60, 0.45), (1.0, 0.60))   # J6: type-b share of the flaked area
 PEEL_CONC_LAB = (64.0, 0.3, 2.2)    # J6: old concrete under the coat, L* 55-68, C* <= 4 (research §2; J16; J24: L* 64)
 PEEL_W_EXTRA = (("rails", 0.30), ("drip", 0.25))      # J6: below the rails, along drip lines and slab noses
@@ -3175,6 +3215,9 @@ def composite(plane, base_rgb, L, rec=None):
                 d_["age"] = L[name]["age"]
             if name == "rust" and L[name].get("sheen") is not None:      # round K7
                 d_["sheen"] = L[name]["sheen"]
+            for k_ in ("alpha_w", "edge_l", "edge_r", "edge_u", "edge_top"):          # round L: the edges, placed by the fine stage
+                if name in ("rust", "rust_bare") and L[name].get(k_) is not None:
+                    d_[k_] = L[name][k_]
             rec.append((name, "lerp_dark" if name == "bio" else "lerp", d_))
         if name == "bio":                    # a biofilm tints a dirty wall but never brightens it
             Yn, Yo = luminance(An), luminance(A)
@@ -3222,8 +3265,187 @@ def composite(plane, base_rgb, L, rec=None):
         if rec is not None:
             rec.append(("damage", "damage", {"alpha": sub, "colour": subcol, "cavity": cav,
                                                "bar": L["damage"].get("bar")}))
+    if PROPS_ON and plane.get("props") is not None and np.asarray(plane["props"]).shape == A.shape[:2]:
+        pr = layer_props(plane, base_rgb, A, L)           # round L: the props carry the wall's dirt and their own runs
+        if pr is not None:
+            al, col = pr
+            Lm["props"] = 1 - luminance(_lerp(base_rgb, col, al)) / Y0
+            A = _lerp(A, col, al)
+            if rec is not None:
+                rec.append(("props", "lerp", {"alpha": al, "colour": col}))
     D = 1 - luminance(A) / Y0
     return A, D.astype(F32), {k: np.asarray(v, F32) for k, v in Lm.items()}
+
+
+# round L: props (the exterior surfaces that are not paint, concrete or steel) weather with the wall around them
+PROPS_ON = True
+PROP_RESP = {10: 1.00, 13: 0.80, 15: 1.10, 14: 0.70, 9: 0.90, 12: 0.90, 8: 0.45}   # x the wall's darkening: FRP, plastic,
+#   the roof-edge band, signs, boards, fabric, aluminium sashes (smooth, rain-washed, often wiped: about half)
+PROP_REACH_M = (0.6, 3.0)    # the wall's darkening carried onto a prop from within this reach (m), then the far fallback
+PROP_STREAK = (0.45, 0.03)   # a prop's own run-off streaks below its top edges: contrast, width (m)
+PROP_LOAD = (0.55, 0.90, 0.5)   # dirt load from a prop's top edge: a0 + a1 x exp(-d / this many m)
+PROP_COL = (0.070, 0.064, 0.055)   # the run-off dirt on props: grey-brown, darker than the wall's film (FRP greys, not yellows)
+FRP_ALGAE = (12.0, 0.35, 0.8)  # FRP: green-black growth in its lower part from this soiling clock E, up to this share of
+#                                the darkening, the lower this share of the tank's height
+C_ALGAE = (0.030, 0.040, 0.026)
+FRP_BLEED = (0.25, 0.15, 0.06)  # rust bleed under the flange bolts from rust 0.25: per bolt-line metre at rust 1, length (m)
+# L3 (the user, round K: the rooftop tank "looks unusually clean"; research roundL B2.4-B2.7)
+FRP_L3 = True
+FRP_BLEED = (0.25, 1.2, 0.12)   # B2.7: galvanized bolts lose their zinc at 28-39 years; 70-100 % of them run 20-150 mm
+FRP_STREAKS = (0.20, 0.50, 0.10, 0.60, 0.02, 0.04)   # B2.6: under the top edge and each flange row: one per 0.2-0.5 m,
+#                                                     0.1-0.6 m long, 2-4 cm wide (m)
+FRP_WASH = 0.55                 # the rain-washed face between the streaks, x the dirt the wall around carries
+FRP_WASH = 0.90                 # L3b: a chalky face holds dirt (research roundL B3.25: the more chalking, the more stain sticks)
+FRP_STREAK_K = 1.6              # a streak's head, over that
+FRP_FLANGE = (0.06, 1.0)        # B2.5: grime and growth under each flange row: depth (m), x the dirt
+C_FRP_DIRT = (0.200, 0.175, 0.115)   # B2.4: a yellowed grey-tan film (chalked, UV-yellowed polyester, dirt), not grey
+C_FRP_DIRT = (0.220, 0.170, 0.085)   # L3b: yellower (b* about +20 at full film; the tank read grey-green)
+
+
+def _frp_seam_rows(frp, base_rgb, ppm):
+    """L3: the tank's flange rows (darker seams across at least half its width), one row per seam."""
+    lum_ = luminance(base_rgb)
+    ref = wm_.gauss(np.where(frp, lum_, 0.0), 0.05 * ppm) / np.maximum(wm_.gauss(frp.astype(F32), 0.05 * ppm), 1e-4)
+    seam = frp & (lum_ < 0.85 * np.where(frp, ref, 1.0))
+    rows = np.flatnonzero(seam.sum(axis=1) >= 0.5 * frp.sum(axis=1).clip(1))
+    if rows.size == 0:
+        return rows
+    keep = [rows[0]]
+    for y in rows[1:]:
+        if y > keep[-1] + 1:
+            keep.append(y)
+    return np.array(keep, int)
+
+
+def _frp_streaks(frp, src, ppm, key):
+    """L3: run-off streaks from each source row's runs (the tank's top edge, its flange rows): one per FRP_STREAKS[0-1] m,
+    FRP_STREAKS[2-3] m long, FRP_STREAKS[4-5] m wide narrowing to half; 1 at the head, fading down; on the tank only."""
+    H, W = frp.shape
+    out = np.zeros((H, W), F32)
+    r = nz.rng(*key, "frp_stk")
+    ys, xs = np.nonzero(src)
+    if not ys.size:
+        return out
+    order = np.lexsort((xs, ys))
+    ys, xs = ys[order], xs[order]
+    brk = np.flatnonzero((np.diff(ys) != 0) | (np.diff(xs) > 1)) + 1
+    for seg in np.split(np.arange(ys.size), brk):
+        if seg.size == 0:
+            continue
+        y0, xa, xb = int(ys[seg[0]]), int(xs[seg[0]]), int(xs[seg[-1]])
+        x = xa + r.uniform(0.0, FRP_STREAKS[1] * ppm)
+        while x <= xb:
+            ln = max(2, int(r.uniform(FRP_STREAKS[2], FRP_STREAKS[3]) * ppm))
+            hw = max(0.5, 0.5 * r.uniform(FRP_STREAKS[4], FRP_STREAKS[5]) * ppm)
+            k = r.uniform(0.6, 1.0)
+            for dy in range(1, ln + 1):
+                y = y0 + dy
+                if y >= H:
+                    break
+                t = dy / float(ln)
+                w_ = hw * (1.0 - 0.5 * t)
+                for xx_ in range(max(0, int(np.floor(x - w_))), min(W, int(np.ceil(x + w_)) + 1)):
+                    if frp[y, xx_]:
+                        f = float(np.clip(1.0 - abs(xx_ - x) / max(w_, 0.5), 0.0, 1.0))
+                        out[y, xx_] = max(out[y, xx_], k * (1.0 - t) ** 0.7 * f)
+            x += r.uniform(FRP_STREAKS[0], FRP_STREAKS[1]) * ppm
+    return out
+
+
+def layer_props(plane, base_rgb, A, L):
+    """Round L: the props' dirt: the wall's darkening around each prop (a reach-weighted mean of the painted wall's D,
+    PROP_REACH_M, the far fallback for an isolated prop such as the rooftop tank), times the material's response
+    (PROP_RESP), loaded toward each prop's top edges with run-off streaks below them; on FRP green-black growth in the
+    lower part from E 12 and rust bleed under the flange bolts. Returns (alpha, colour) or None."""
+    props = np.asarray(plane["props"])
+    pm = props > 0
+    if not pm.any():
+        return None
+    ppm = plane["ppm"]
+    H, W = pm.shape
+    paint = plane["mask"] & np.isin(plane["cls"], (1, 2))
+    Y0 = np.maximum(luminance(base_rgb), 1e-4)
+    Yd = float(luminance(np.array(COL["soiling"], F32)))  # the wall's darkening as the dirt alpha that makes it (L)
+    Dp = np.where(paint, np.clip((1.0 - luminance(A) / Y0) * Y0 / np.maximum(Y0 - Yd, 1e-3), 0, 0.95), 0.0).astype(F32)
+    num, den = wm_.gauss(Dp, PROP_REACH_M[0] * ppm), wm_.gauss(paint.astype(F32), PROP_REACH_M[0] * ppm)
+    num2, den2 = wm_.gauss(Dp, PROP_REACH_M[1] * ppm), wm_.gauss(paint.astype(F32), PROP_REACH_M[1] * ppm)
+    mean_p = float(Dp[paint].mean()) if paint.any() else 0.0
+    Dn = np.where(den > 0.03, num / np.maximum(den, 1e-6), np.where(den2 > 0.002, num2 / np.maximum(den2, 1e-6), mean_p))
+    resp = np.zeros((H, W), F32)
+    for c_, r_ in PROP_RESP.items():
+        resp[props == c_] = r_
+    top = pm.copy()                                       # each prop's top edges: the first prop pixel of a column run
+    top[1:] &= ~pm[:-1]
+    d = np.zeros((H, W), F32)
+    run = np.full(W, 1e6, F32)
+    for y in range(H):
+        run = np.where(top[y], 0.0, np.where(pm[y], run + 1.0, 1e6))
+        d[y] = run
+    load = PROP_LOAD[0] + PROP_LOAD[1] * np.exp(-d / (PROP_LOAD[2] * ppm))
+    key = ("props", plane.get("name", ""))
+    stk = 1.0 + PROP_STREAK[0] * nz.gfield((H, W), PROP_STREAK[1] * ppm, key + ("stk",), aniso=(8.0, 1.0))
+    tgt = np.clip(Dn * resp * load * np.clip(stk, 0.3, 2.0), 0.0, 0.85)
+    col = np.broadcast_to(np.array(PROP_COL, F32), A.shape).copy()
+    E = float(plane.get("_E", 0.0))
+    frp = props == 10
+    if frp.any() and FRP_L3:                              # L3: the tank's streaks start at its top edge and flange rows
+        seam_rows = _frp_seam_rows(frp, base_rgb, ppm)
+        src = (top & frp).copy()
+        for y in seam_rows:
+            src[y] |= frp[y]
+        prof = _frp_streaks(frp, src, ppm, key)
+        flg = np.zeros((H, W), F32)
+        dpx = max(1, int(round(FRP_FLANGE[0] * ppm)))
+        for y in seam_rows:
+            for k_ in range(1, dpx + 1):
+                if y + k_ < H:
+                    flg[y + k_] = np.maximum(flg[y + k_], (1.0 - (k_ - 1) / dpx) * frp[y + k_])
+        tf = Dn * resp * load * (FRP_WASH + FRP_STREAK_K * prof) + FRP_FLANGE[1] * flg * Dn
+        tgt = np.where(frp, np.clip(tf, 0.0, 0.85), tgt)
+        col[frp] = np.array(C_FRP_DIRT, F32)
+    if frp.any() and E > FRP_ALGAE[0]:                    # growth on the tank's lower part, darker on the shaded north
+        from weather_measure import label
+        lab, n = label(frp)
+        hf = np.zeros((H, W), F32)
+        if n:
+            ys, xs = np.nonzero(lab)
+            ll = lab[ys, xs]
+            y0 = np.full(n + 1, H)
+            y1 = np.full(n + 1, -1)
+            np.minimum.at(y0, ll, ys)
+            np.maximum.at(y1, ll, ys)
+            hf[ys, xs] = (ys - y0[ll]) / np.maximum(y1[ll] - y0[ll], 1)        # 0 at the top, 1 at the bottom
+        g = float(nz.smoothstep(FRP_ALGAE[0], 27.0, E)) * (1.3 if plane.get("orient") == "N" else 1.0)
+        low = np.clip((hf - (1.0 - FRP_ALGAE[2])) / FRP_ALGAE[2], 0, 1) * frp
+        ga = g * FRP_ALGAE[1] * low * np.clip(1.0 + 0.5 * nz.gfield((H, W), 0.05 * ppm, key + ("alg",)), 0, 2)
+        col = col + (np.array(C_ALGAE, F32) - col) * np.clip(ga / max(FRP_ALGAE[1], 1e-6), 0, 1)[..., None]
+        tgt = np.maximum(tgt, np.clip(tgt + ga * Dn.mean(), 0, 0.85) * frp)
+    alpha = np.clip(np.where(pm, tgt, 0.0), 0.0, 0.95).astype(F32)   # L: the wall's dirt alpha, scaled per material
+    ra = float(plane.get("_rust_a", 0.0))
+    if frp.any() and ra > FRP_BLEED[0]:                   # rust bleed under the bolt lines (the flange seams)
+        lum_ = luminance(base_rgb)
+        seam = frp & (lum_ < 0.85 * np.where(frp, wm_.gauss(np.where(frp, lum_, 0.0), 0.05 * ppm)
+                                            / np.maximum(wm_.gauss(frp.astype(F32), 0.05 * ppm), 1e-4), 1.0))
+        rows = np.flatnonzero(seam.sum(axis=1) >= 0.5 * frp.sum(axis=1).clip(1))
+        if FRP_L3:
+            rows = np.union1d(rows, _frp_seam_rows(frp, base_rgb, ppm)).astype(int)
+        r = nz.rng("props_bleed", plane.get("name", ""))
+        c_r = np.array(COL["rust"], F32)
+        for y in rows:
+            xs = np.flatnonzero(seam[y])
+            if xs.size == 0:
+                continue
+            nb = r.poisson(FRP_BLEED[1] * (ra - FRP_BLEED[0]) / (1.0 - FRP_BLEED[0]) * xs.size / ppm * 10)
+            for x in r.choice(xs, size=min(int(nb), xs.size), replace=False):
+                ln = int(r.uniform(0.3, 1.0) * FRP_BLEED[2] * ppm) + 1
+                yy = np.arange(y + 1, min(H, y + 1 + ln))
+                ok = frp[yy, x]
+                yy = yy[ok]
+                if yy.size:
+                    f = 1.0 - (yy - y) / float(ln + 1)
+                    alpha[yy, x] = np.maximum(alpha[yy, x], 0.55 * f)
+                    col[yy, x] = c_r
+    return alpha, col.astype(F32)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -3243,6 +3465,7 @@ class Builder:
         self.R, self.E, self.a = auto_amounts(cfg)
         for p_ in planes:                          # round J: zones that come in with the clock (F5, G7)
             p_["_E"] = self.E
+            p_["_rust_a"] = float(self.a.get("rust", 0.0))   # round L: the props' bolt bleed
         self.rules = rules or json.load(open(RULES, encoding="utf-8"))
         self.F = {p["name"]: PlaneFields(p, cfg) for p in planes}
         self.soil_field = {p["name"]: soiling_field(p, self.F[p["name"]], cfg, self.E) for p in planes}
@@ -3277,6 +3500,16 @@ class Builder:
                 states.append((metal, pr))
             a = self.a["rust"]
             self._rclock = (pre, rfl.cut(states, rust_share(a)) if a > 0 else 0.0)
+            self._eclock = None
+            if getattr(rfl, "EDGE_ON", False) and a > 0:        # round L: the coat's failure along the uprights
+                et, mo = {}, []
+                for q in self.planes:
+                    if q["name"] in pre:
+                        M_, w_, _ = pre[q["name"]]
+                        et[q["name"]] = rfl.edge_T(q, q["steel"], M_, w_, self.key("rust", q))
+                        mo.append(M_)
+                cuts = rfl.edge_cuts(list(et.values()), a, mo)
+                self._eclock = {k: (v[0], v[1], cuts) for k, v in et.items()} if cuts is not None else None
         return self._rclock
 
     def _fixed_layers(self, p):
@@ -3295,7 +3528,8 @@ class Builder:
         flow = None
         if RUST_FLOW == "arrival":
             pre, Ts = self._rust_clock()
-            flow = (pre.get(n), Ts)
+            ec = getattr(self, "_eclock", None)
+            flow = (pre.get(n), Ts, ec.get(n) if ec else None)
         al, colr, _ = layer_rust(p, F, cfg, a["rust"], self.key("rust", p), spalls=spl, flow=flow)
         L["rust"] = {"alpha": al} if colr is None else {"alpha": al, "colour": colr}
         ex = p.pop("_rust_extra", None) or {}                # round J: runs down the bars, bare steel
@@ -3303,12 +3537,17 @@ class Builder:
             L["rust"]["age"] = np.asarray(ex["u"], F32)
         if ex.get("sheen") is not None:                      # K7: the sheen mask (material, not albedo)
             L["rust"]["sheen"] = np.asarray(ex["sheen"], F32)
+        for k_ in ("alpha_w", "edge_l", "edge_r", "edge_u", "edge_top", "rwat", "rcov", "bcov"):   # round L: the edges, the water rust
+            if ex.get(k_) is not None:
+                L["rust"][k_] = np.asarray(ex[k_], F32)
         if ex.get("run_a") is not None and np.asarray(ex["run_a"]).any():
             L["rust_run"] = {"alpha": ex["run_a"], "colour": ex["run_c"]}
             if ex.get("run_pk") is not None:                 # round K: the runs' opacity (the fine stage's stripe)
                 L["rust_run"]["peak"] = ex["run_pk"]
         if ex.get("bare_a") is not None and np.asarray(ex["bare_a"]).any():
             L["rust_bare"] = {"alpha": ex["bare_a"], "colour": np.ascontiguousarray(ex["bare_c"])}
+            if ex.get("bare_w") is not None:                 # round L: the bare steel before the edges joined (fine stage)
+                L["rust_bare"]["alpha_w"] = np.asarray(ex["bare_w"], F32)
         al, _, mkc, cs = layer_cracks(p, F, cfg, a["cracks"], self.key("cracks", p))
         L["cracks"] = {"alpha": al, "colour": COL["crack"]}
         L["crack_repair"] = {"alpha": (cs.rep != 0).astype(F32), "shift": cs.rep}

@@ -11,6 +11,8 @@ PAINTED = (1, 2)
 RUST_DE = 8.0                       # rust shows on the steel: colour difference 8 or more (as R1)
 R3C = {"a_min": 0.25, "feet": (0.4, 0.8), "rails_x": 3.0, "faces_max": (0.10, 0.25), "panel_low": 0.60, "panel_px": 200,
        "ts": (0.6, 0.85), "ts_from": 0.2}   # the T clause from 0.2: Typical (0.228), where the user named it       # K: Ts (a bar under the top rail and the rail's underside corners) rusted, from 0.25 / 0.5
+R3C["below_roof"] = True           # L4: the steel above the roof line (the tank's stand) is A7's, not R3's
+R3C["feet_all"] = True             # L4: the feet clause counts all rust at the feet (water and arris)
 R4C = {"along_m": 0.30, "down_m": 0.50, "up_m": 0.05, "share": 0.70, "creep_max": 0.10, "seg_x": 1.3, "rails_full": 0.80}
 R5C = {"stained": ((0.25, 0.5, 0.75, 1.0), (0.25, 0.5, 0.8, 0.9)), "reach_m": 0.10, "head": (1.5, 4.5),
        "cover": {0.5: (0.05, 0.20), 1.0: (0.20, 0.50)}, "cover_m": 0.05, "parapet": (0.30, 0.20), "win_m": 0.12}
@@ -44,6 +46,15 @@ def _rusted(p, st):
     return st & (d >= RUST_DE) & (np.abs(L) > 1e-4)
 
 
+def _rusted_water(p, st):
+    """Round L: the water-driven rust (R3, R4, R10): rusted where the rust layer's water part is (the coat's failure
+    along the arrises is R12's)."""
+    r = _rusted(p, st)
+    if "rwat" in p:
+        r = r & (np.asarray(p["rwat"]) > 0)
+    return r
+
+
 def _parts(M, st):
     up03 = M["upright"] & ~M["joint"] & ~M["foot"] & (M["depth"] <= 0.3)
     faces = (M["upright"] | M["other"]) & ~M["joint"] & ~M["foot"] & ~up03
@@ -58,9 +69,10 @@ def _planes(planes):
 
 
 def rule_R3(cfg, planes, R):
-    """R3 (round I, research §7.2): rust follows the water. From rust 0.25: feet rusted 50 % or more (80 %
+    """R3 (round I, research §7.2): rust follows the water. From rust 0.25: feet rusted 40 % or more (80 %
     from 0.5); the rails' rusted share 3x or more that of the other upright faces; those faces hold at
-    most 10 % of all rust up to 0.75 and 25 % at 1.0."""
+    most 10 % of all rust up to 0.75 and 25 % at 1.0. Round L: the water rust only (the arris rust is R12's), except
+    at the feet, where all rust counts; the railings below the roof line (the tank's stand is A7's)."""
     a = _amount(cfg)
     if a < R3C["ts_from"]:
         return res("R3", True, {"amount": a}, "under %.2f" % R3C["ts_from"])
@@ -72,7 +84,12 @@ def rule_R3(cfg, planes, R):
     t_n = t_r = 0
     for p in _planes(planes):
         st, M, _ = _geo(p)
-        rust = _rusted(p, st)
+        if R3C.get("below_roof") and p.get("top_row") is not None:   # L4: the stand rusts on every face (A7)
+            keep = np.arange(st.shape[0])[:, None] >= int(p["top_row"])
+            st = st & keep
+            M = {k: (v & keep if isinstance(v, np.ndarray) and v.dtype == bool else v) for k, v in M.items()}
+        rust = _rusted_water(p, st)                   # L: rust follows the water (the edges are R12's)
+        rust_ft = _rusted(p, st) if R3C.get("feet_all") else rust
         if "tcorner" in M:                            # K: each T rusted anywhere (the joint or its corners)
             labT, nT = wm.label(M["tjoint"] | M["tcorner"])
             if nT:
@@ -98,7 +115,7 @@ def rule_R3(cfg, planes, R):
         tot_r += int(rust.sum())
         for k, m in _parts(M, st).items():
             n[k] += int(m.sum())
-            r[k] += int((m & rust).sum())
+            r[k] += int((m & (rust_ft if k == "feet" else rust)).sum())
     if tot_r < 50 or n["feet"] == 0:
         return res("R3", True, {"rusted_px": tot_r}, "little rust or no feet")
     sh = {k: (r[k] / n[k] if n[k] else 0.0) for k in n}
@@ -306,7 +323,7 @@ def series_rust_flow(runs):
         cur = {}
         for p in _planes(planes):
             st, M, _ = _geo(p)
-            cur[p["name"]] = (_rusted(p, st), st, M, p)
+            cur[p["name"]] = (_rusted_water(p, st), st, M, p)   # L: the water rust's growth (the edges are R12's)
         if prev is not None:
             new_n = cont_n = creep_n = 0
             seg0 = seg1 = 0.0

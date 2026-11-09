@@ -26,6 +26,7 @@ CODES = {0: "none", 1: "paint_ext", 2: "coping", 3: "soffit", 4: "concrete", 5: 
          16: "metal"}
 GATE = {"paint_ext": 1, "coping": 2, "soffit": 3, "concrete": 4, "glass": 6, "steel": 7, "alu": 7, "metal": 7,
         "frp": 8, "plastic": 8, "fabric": 8, "board": 8, "sign": 8, "room": 8, "floor": 8, "decal": 1, "none": 0}
+PROP_CODES = (8, 9, 10, 12, 13, 14, 15)     # round L: weathered as props (not 11, the room cards; not glass)
 LUT = np.zeros(256, np.uint8)
 for c, n in CODES.items():
     LUT[c] = GATE[n]
@@ -190,6 +191,9 @@ def build_plane(view, z, frame, plan, ppm=50, kind=None, wind_from=200.0, exposu
          "steel": np.isin(code, (7, 16))}          # rusting metal: steel rails and posts (not the aluminium sashes); off the paint mask
     if bay_kinds:
         p["bay_kinds"] = bay_kinds
+    # round L: the exterior surfaces that are not paint, concrete or steel (FRP tank 10, plastic downpipes and panels 13,
+    # the roof-edge band 15, signs 14, boards 9, fabric 12, aluminium sashes 8), by their capture code
+    p["props"] = np.where(np.isin(code, PROP_CODES) & (cov > 0.5), code, 0).astype(np.uint8)
     p["face_rain"] = (1 - 0.6 * exposure) + 1.5 * exposure * max(0.0, nwind)
     p["lee"] = 1.0 + 0.4 * exposure * max(0.0, -nwind)
     # under a top: decays 12 cm below each exposed top, within the surface
