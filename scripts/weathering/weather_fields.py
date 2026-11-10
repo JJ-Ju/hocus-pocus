@@ -138,7 +138,8 @@ def auto_amounts(cfg):
 # ---------------------------------------------------------------------------------------------
 # shared fields (cached per plane)
 
-TEXDIR = os.environ.get("WX_TEX", os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "examples", "danchi", "tex", "round_e"))
+TEXDIR = os.environ.get("WX_TEX", "C:/Users/jujun/AppData/Local/Temp/claude/C--Users-jujun-DEV-hocus-pocus/"
+                       "d956ad22-ff1d-47a8-a6c1-b1930b7bee4a/scratchpad/roundE/out/tex")
 _TEX = {}
 
 
@@ -3266,13 +3267,14 @@ def composite(plane, base_rgb, L, rec=None):
             rec.append(("damage", "damage", {"alpha": sub, "colour": subcol, "cavity": cav,
                                                "bar": L["damage"].get("bar")}))
     if PROPS_ON and plane.get("props") is not None and np.asarray(plane["props"]).shape == A.shape[:2]:
-        pr = layer_props(plane, base_rgb, A, L)           # round L: the props carry the wall's dirt and their own runs
+        pex = {}                                          # round M: the rest and the run-off's weight, for the fine stage
+        pr = layer_props(plane, base_rgb, A, L, rec_extra=pex)   # round L: the props carry the wall's dirt and their own runs
         if pr is not None:
             al, col = pr
             Lm["props"] = 1 - luminance(_lerp(base_rgb, col, al)) / Y0
             A = _lerp(A, col, al)
             if rec is not None:
-                rec.append(("props", "lerp", {"alpha": al, "colour": col}))
+                rec.append(("props", "lerp", dict({"alpha": al, "colour": col}, **pex)))
     D = 1 - luminance(A) / Y0
     return A, D.astype(F32), {k: np.asarray(v, F32) for k, v in Lm.items()}
 
@@ -3352,11 +3354,323 @@ def _frp_streaks(frp, src, ppm, key):
     return out
 
 
-def layer_props(plane, base_rgb, A, L):
+# round M (props; the user, round L: the tank's runs "a comb", the roof-edge band "smeared, blurred vertical stripes"):
+# the tank's and the band's run-off is a list of streaks and sheets in facade metres, drawn by one function at any
+# density: the generator box-filters it to 50 px/m, the fine stage (wx_hires) draws it at the output density, so the two
+# agree and the coarse amounts hold. Water sheets off each source edge (the tank's top, the underside of each band across
+# it, the roof-edge band's top) and gathers at the edge's ends and low points: clusters of runs there (about 80 % of
+# the runs), sparse singles between, gaps; most runs short and partial, a few to the next band or the bottom; wider,
+# longer and heavier where the water gathers; tails taper. A dirt sheet under each source edge, heavier at the clusters;
+# on the band a drip line along its lower arris (water hangs there before it falls). The band sits flush under the
+# parapet (no ledge, so no load toward its top: PROP_FLUSH) and loses the anisotropic noise (PROP_STREAK) both had.
+PSTK_ON = True
+PSTK = {   # per prop code: clusters per m, extra runs per cluster (mean), singles per m, a cluster's spread (m), the chance
+    #        of a cluster at each end of an edge, head half-width (m), long-run share, short-run length median (m) and
+    #        log-sd, intensity, the sheet (strength, depth m), the drip line (strength, height m), the fan (a cluster's main
+    #        run a wide soft stain: chance (at the ends of an edge: twice), half-width range m)
+    10: {"cl": 1.8, "kids": 3.0, "single": 1.0, "spread": 0.05, "end": 0.8, "hw": (0.007, 0.016), "long": 0.18,
+         "len": (0.16, 0.7), "k": (0.5, 1.0), "sheet": (0.9, 0.035), "drip": (0.0, 0.0), "fan": (0.35, 0.018, 0.040)},
+    15: {"cl": 1.5, "kids": 3.5, "single": 1.0, "spread": 0.06, "end": 0.6, "hw": (0.009, 0.024), "long": 0.55,
+         "len": (0.12, 0.6), "k": (0.45, 1.0), "sheet": (0.8, 0.035), "drip": (1.0, 0.055), "fan": (0.5, 0.025, 0.06)},
+}
+PSTK_SS_M = 0.0025         # drawn at this sample spacing (m) or finer, then box-filtered to the pixel
+PSTK_COL = {10: (0.105, 0.098, 0.085), 15: PROP_COL}   # the runs' dirt: on the tank grey-black soot and grime, darker and
+#                            greyer than its yellowed film (C_FRP_DIRT); on the band as its film
+PSTK_MAX = 0.92            # the runs' cores up to this alpha (the rest stays within 0.85)
+PROP_FLUSH = (15,)         # props flush under the painted wall: the film evenly, no load toward their top; the wall's
+#                            streaks carry on down them
+PSTK_FEED = (3, 0.04, 2.5)  # a wall streak within this many rows above the edge, over this alpha, carries on at this x
+#                             its alpha (intensity, at most 1)
+BAND_WASH = 1.08           # the band's film, x the wall's darkening x its response
+BAND_STK_K = 1.35          # its runs, sheet and drip line over that (within the headroom)
+FRP_STK_K = 0.8            # the tank's runs (heads) over its washed face (within the headroom)
+FRP_WASH_M = 0.85          # the washed face between them (FRP_WASH with the comb)
+
+
+def _edge_lines(mask, sigma=4.0):
+    """The edges in a mask of edge pixels (one a column per edge): pixels in neighbouring columns at most a row apart
+    are one edge (an edge that runs inside a pixel row is captured in two rows, alternately). Each edge: (cols, rows,
+    rows smoothed along it by a Gaussian of sigma px)."""
+    ys, xs = np.nonzero(mask)
+    if not ys.size:
+        return []
+    o = np.lexsort((ys, xs))
+    ys, xs = ys[o], xs[o]
+    segs, prev, cur, cx = [], {}, {}, -10
+    for y, x in zip(ys.tolist(), xs.tolist()):
+        if x != cx:
+            prev, cur, cx = (cur if x == cx + 1 else {}), {}, x
+        sid = next((prev[y_] for y_ in (y, y - 1, y + 1) if y_ in prev and prev[y_] not in cur.values()), None)
+        if sid is None:
+            sid = len(segs)
+            segs.append(([], []))
+        segs[sid][0].append(x)
+        segs[sid][1].append(y)
+        cur[y] = sid
+    out = []
+    for cols, rows in segs:
+        c_, r_ = np.array(cols), np.array(rows, np.float64)
+        if r_.size > 2:
+            k_ = np.exp(-0.5 * (np.arange(-int(3 * sigma), int(3 * sigma) + 1) / sigma) ** 2)
+            h_ = k_.size // 2
+            rs = (np.convolve(r_, k_)[h_:h_ + r_.size] / np.convolve(np.ones_like(r_), k_)[h_:h_ + r_.size])
+        else:
+            rs = r_.copy()
+        out.append((c_, r_.astype(int), rs))
+    return out
+
+
+PEDGE_SMOOTH = {10: 1.5, 15: 6.0}   # a prop edge's height smoothed along it (px, Gaussian sigma)
+
+
+def _shift_rows(a, k, fill):
+    """a moved down by k rows (up for k < 0), the gap filled."""
+    out = np.full_like(a, fill)
+    if k > 0:
+        out[k:] = a[:-k]
+    elif k < 0:
+        out[:k] = a[-k:]
+    else:
+        out[:] = a
+    return out
+
+
+def prop_edge_field(props, base, code, hard=None):
+    """Round M: where the class's horizontal edges run inside the pixel rows: at each edge pixel (the first and the last
+    of a column run) the edge's height (rows; row y spans [y, y + 1)) from the pixel's colour, its coverage between the
+    class's own colour (the median) and the pure neighbour's (two rows out), smoothed along the edge (PEDGE_SMOOTH) and
+    spread to the rows either side; against a hard neighbour (hard: the steel) the pixel's own edge. Returns (top,
+    bottom) fields, NaN away from an edge. The base as saved (float16)."""
+    m = np.asarray(props) == code
+    Y = luminance(np.asarray(base, np.float16).astype(F32)).astype(np.float64)
+    out = []
+    if not m.any():
+        return np.full(m.shape, np.nan), np.full(m.shape, np.nan)
+    Yi = float(np.median(Y[m]))
+    sig = PEDGE_SMOOTH.get(code, 2.0)
+    r_ = int(np.ceil(3 * sig))
+    kx = np.exp(-0.5 * (np.arange(-r_, r_ + 1) / sig) ** 2)
+    y_ = np.arange(m.shape[0], dtype=np.float64)[:, None]
+    for side in (1, -1):                                  # 1: the top edge (outside above), -1: the bottom edge
+        E = m & ~_shift_rows(m, side, False)
+        Yo, Yoo = _shift_rows(Y, side, 0.0), _shift_rows(Y, 2 * side, 0.0)
+        ok = E & (np.abs(Yi - Yoo) > 0.08)
+        if hard is not None:
+            ok &= ~_shift_rows(np.asarray(hard, bool), side, False)
+        den = np.where(ok, Yi - Yoo, 1.0)
+        f_in = np.clip((Y - Yoo) / den, 0.0, 1.0)         # coverage of the edge pixel by the class
+        f_out = np.clip((Yo - Yoo) / den, 0.0, 1.0)       # and of the pixel outside it
+        e = np.where(side > 0, y_ + (1.0 - f_in) - f_out, y_ + f_in + f_out)
+        e = np.where(ok, e, np.where(side > 0, y_, y_ + 1.0))
+        v3, w3 = np.zeros(m.shape), np.zeros(m.shape)
+        for k_ in (-1, 0, 1):
+            v3 += _shift_rows(np.where(E, e, 0.0), k_, 0.0)
+            w3 += _shift_rows(E.astype(np.float64), k_, 0.0)
+        cv = lambda a: np.apply_along_axis(lambda r: np.convolve(r, kx)[r_:r_ + r.size], 1, a)
+        rows = np.flatnonzero(w3.any(1))
+        es = np.full(m.shape, np.nan)
+        if rows.size:
+            vs, ws = cv(v3[rows]), cv(w3[rows])
+            es[rows] = np.where(ws > 1e-6, vs / np.maximum(ws, 1e-6), np.nan)
+        out.append(es)
+    return out[0], out[1]
+
+
+def prop_streak_list(props, base, ppm, name, code, hard=None, feed=None):
+    """Round M: the run-off of one prop class (10 FRP tank, 15 roof-edge band) on a plane, from the capture only (props
+    codes; the clean base as saved, float16, for the tank's flange rows), keyed by plane, class and edge, so the fine
+    stage rebuilds the same list for any crop. Returns {"stk": (n, 11) [x, y0, length, head half-width, tail width
+    ratio, intensity, taper power, wobble amplitude, wavelength, phase, edge softness] (m), "sheet": [(xa, xb, x, y
+    (the edge's height along it), dir, strength, depth, waves, bumps)]}: dir +1 down from a top edge, -1 up from a
+    bottom edge (the drip line). feed: the wall's streaks alpha (as saved, float16): a streak arriving at a top edge
+    from the wall above (PSTK_FEED rows) carries on down the prop."""
+    P = PSTK.get(code)
+    m = np.asarray(props) == code
+    out = {"stk": np.zeros((0, 11)), "sheet": []}
+    if P is None or not m.any():
+        return out
+    H, W = m.shape
+    top = m.copy()
+    top[1:] &= ~m[:-1]
+    src = top.copy()
+    if code == 10 and FRP_L3:
+        for y in _frp_seam_rows(m, np.asarray(base, np.float16).astype(F32), ppm):
+            src[y] |= m[y]
+    run = np.zeros((H, W), np.int32)                      # the prop below each pixel, itself included (px)
+    acc = np.zeros(W, np.int32)
+    for y in range(H - 1, -1, -1):
+        acc = np.where(m[y], acc + 1, 0)
+        run[y] = acc
+    stk, sheets = [], []
+    etop, ebot = prop_edge_field(props, base, code, hard)
+    for cols, rows, rs in _edge_lines(src):
+        e_ = etop[rows, cols]
+        rs = np.where(np.isfinite(e_) & top[rows, cols], e_, rs)      # the edge's height inside the pixel row
+        xa, xb = int(cols[0]), int(cols[-1])
+        r = nz.rng("props", name, "stk2", code, int(rows[0]), xa)
+        Xa, Xb = xa / ppm, (xb + 1) / ppm
+        Ls = Xb - Xa
+        waves = [(r.uniform(0.12, 0.30), r.uniform(0.06, 0.8), r.uniform(0, 2 * np.pi)) for _ in range(5)]
+        par = []                                          # (x, gathering): the edge's ends, then its low points
+        if Ls >= 0.06:
+            for e_, sg in ((Xa, 1.0), (Xb, -1.0)):
+                if r.random() < P["end"] * min(1.0, Ls / 0.4):
+                    par.append((e_ + sg * abs(r.normal(0.0, 0.015)), r.uniform(1.4, 1.9)))
+        xp = Xa + r.uniform(0.0, 1.0) / P["cl"]           # the low points: gaps gamma-distributed (shape 2), less
+        while xp < Xb:                                    # extreme than a Poisson process's
+            par.append((xp, r.uniform(1.0, 1.4)))
+            xp += r.gamma(2.0, 0.5 / P["cl"])
+        runs = []                                         # (x, gathering, role: 0 main, 1 cluster, 2 single)
+        for xp, g in par:
+            runs.append((xp, g, 0))
+            for _ in range(r.poisson(P["kids"])):
+                runs.append((xp + r.normal(0.0, P["spread"]), 0.5 * (1.0 + g), 1))
+        for _ in range(r.poisson(P["single"] * Ls)):
+            runs.append((r.uniform(Xa, Xb), 1.0, 2))
+        for x, g, role in runs:
+            hw = r.uniform(*P["hw"]) * g * (1.5 if role == 0 else 0.8 if role == 2 else 1.0)
+            fan = role == 0 and r.random() < P["fan"][0] * (2.0 if g > 1.35 else 1.0)
+            if fan:                                       # where the water gathers most: a wide, soft stain
+                hw = r.uniform(P["fan"][1], P["fan"][2])
+            x = float(np.clip(x, Xa + 0.6 * hw, Xb - 0.6 * hw)) if Xb - Xa > 1.2 * hw else 0.5 * (Xa + Xb)
+            hw = min(hw, 0.5 * Ls + 0.002)
+            ci = int(np.clip(np.floor(x * ppm), xa, xb)) - xa
+            Lmax = run[rows[ci], cols[ci]] / ppm
+            Y0 = rs[ci] / ppm
+            pl = P["long"] * ((2.5 if g > 1.35 else 1.6) if role == 0 else 1.0 if role == 1 else 0.4)
+            long_ = r.random() < pl
+            L_ = Lmax if long_ else min(Lmax, max(0.03, P["len"][0] * np.exp(r.normal(0.0, P["len"][1]))
+                                                  * (1.3 if role == 0 else 1.0)))
+            k = float(np.clip(r.uniform(*P["k"]) * (g ** 0.5 if role == 0 else 1.0) * (0.75 if fan else 1.0), 0.15, 1.0))
+            pw = r.uniform(0.25, 0.6) if long_ else r.uniform(0.4, 1.0)
+            if L_ >= 0.02:
+                stk.append((x, Y0, L_, hw, r.uniform(0.2, 0.5) if fan else r.uniform(0.3, 0.75), k, pw,
+                            r.uniform(0.0008, 0.003), r.uniform(0.12, 0.4), r.uniform(0, 2 * np.pi),
+                            r.uniform(0.6, 0.9) if fan else r.uniform(0.2, 0.4)))
+        if feed is not None:                              # the wall's streaks that arrive from above carry on
+            fd = np.zeros(cols.size)
+            for k_ in range(1, PSTK_FEED[0] + 1):
+                fd = np.maximum(fd, np.asarray(feed, np.float16)[np.clip(rows - k_, 0, None), cols].astype(np.float64))
+            on = np.concatenate(([False], fd > PSTK_FEED[1], [False]))
+            for a_, b_ in zip(np.flatnonzero(on[1:] & ~on[:-1]), np.flatnonzero(~on[1:] & on[:-1])):
+                w_ = fd[a_:b_]
+                x = float(((cols[a_:b_] + 0.5) * w_).sum() / w_.sum()) / ppm
+                rf_ = nz.rng("props", name, "feed", code, int(rows[a_]), int(cols[a_]))
+                hw = max(0.5 * (b_ - a_) / ppm, 0.008) * rf_.uniform(0.9, 1.3)
+                ci = int(np.clip(np.floor(x * ppm), xa, xb)) - xa
+                Lmax = run[rows[ci], cols[ci]] / ppm
+                L_ = Lmax if rf_.random() < 0.8 else Lmax * rf_.uniform(0.4, 0.9)
+                if L_ >= 0.02:
+                    stk.append((x, rs[ci] / ppm, L_, hw, rf_.uniform(0.5, 0.9), float(np.clip(PSTK_FEED[2] * w_.max(),
+                                0.2, 1.0)), rf_.uniform(0.25, 0.6), rf_.uniform(0.0008, 0.002), rf_.uniform(0.12, 0.4),
+                                rf_.uniform(0, 2 * np.pi), 0.4))
+        bumps = [(xp, 0.05 * g, 0.5 * (g - 1.0) + 0.2) for xp, g in par]
+        sheets.append((Xa, Xb, (cols + 0.5) / ppm, rs / ppm, 1.0, P["sheet"][0], P["sheet"][1], waves, bumps))
+    if P["drip"][0] > 0:                                  # the drip line along the lower arris
+        bot = m.copy()
+        bot[:-1] &= ~m[1:]
+        for cols, rows, rs in _edge_lines(bot):
+            e_ = ebot[rows, cols]
+            rs = np.where(np.isfinite(e_), e_ - 1.0, rs)
+            xa, xb = int(cols[0]), int(cols[-1])
+            r = nz.rng("props", name, "drip", code, int(rows[0]), xa)
+            waves = [(r.uniform(0.12, 0.30), r.uniform(0.04, 0.6), r.uniform(0, 2 * np.pi)) for _ in range(5)]
+            bumps = [(r.uniform(xa / ppm, (xb + 1) / ppm), r.uniform(0.03, 0.12), r.uniform(0.1, 0.5))
+                     for _ in range(r.poisson(1.5 * (xb + 1 - xa) / ppm))]
+            sheets.append((xa / ppm, (xb + 1) / ppm, (cols + 0.5) / ppm, (rs + 1.0) / ppm, -1.0, P["drip"][0],
+                           P["drip"][1], waves, bumps))
+    out["stk"] = np.array(stk, np.float64).reshape(-1, 11)
+    out["sheet"] = sheets
+    return out
+
+
+def _waves(waves, x):
+    v = np.zeros_like(x)
+    for a, lam, ph in waves:
+        v = v + a * np.sin(2 * np.pi * x / lam + ph)
+    return v
+
+
+def prop_streak_raster(SL, X, Y, ss=1, edge=None, fibre=None):
+    """Round M: draw a streak list on the grid of pixel centres X (W,), Y (H,) (m, regular), ss x ss samples a pixel,
+    box-filtered; the runs and sheets combine by maximum, 0-1. edge(Xs, Ys), fibre(Xs, Ys): optional Gaussian detail
+    fields (the fine stage: ragged edges, fibres; both mean-neutral)."""
+    H, W = len(Y), len(X)
+    px = (X[1] - X[0]) if W > 1 else (Y[1] - Y[0]) if H > 1 else 0.02
+    Xs = X[0] - 0.5 * px + (np.arange(W * ss) + 0.5) * px / ss
+    Ys = Y[0] - 0.5 * px + (np.arange(H * ss) + 0.5) * px / ss
+    can = np.zeros((H * ss, W * ss), F32)
+    for x, y0, L_, hw, rw, k, pw, amp, lam, ph, sf in SL["stk"]:
+        i0, i1 = np.searchsorted(Ys, (y0, y0 + L_))
+        j0, j1 = np.searchsorted(Xs, (x - 1.6 * hw - amp, x + 1.6 * hw + amp))
+        if i1 <= i0 or j1 <= j0:
+            continue
+        yy, xx = Ys[i0:i1][:, None], Xs[j0:j1][None, :]
+        t = np.clip((yy - y0) / L_, 0.0, 1.0)
+        w = hw * (1.0 - (1.0 - rw) * t ** 0.7)
+        u = np.abs(xx - x - amp * np.sin(2 * np.pi * (yy - y0) / lam + ph)) / w
+        if edge is not None:
+            u = u * np.clip(1.0 + 0.30 * edge(xx + 0 * yy, yy + 0 * xx), 0.4, 1.8)
+        v = np.clip((1.0 - u) / sf, 0.0, 1.0) * (0.8 + 0.2 * np.clip(1.0 - u * u, 0.0, 1.0)) * (k * (1.0 - t) ** pw)
+        if fibre is not None:
+            v = v * np.clip(1.0 + 0.35 * fibre(xx + 0 * yy, yy + 0 * xx), 0.0, 2.0)
+        can[i0:i1, j0:j1] = np.maximum(can[i0:i1, j0:j1], v)
+    for xa, xb, xc, yc, dr, k, dep, waves, bumps in SL["sheet"]:
+        j0, j1 = np.searchsorted(Xs, (xa, xb))
+        ya, yb = float(np.min(yc)), float(np.max(yc))
+        i0, i1 = np.searchsorted(Ys, (ya, yb + 3.0 * dep) if dr > 0 else (ya - 3.0 * dep, yb))
+        if i1 <= i0 or j1 <= j0:
+            continue
+        xs_ = Xs[j0:j1]
+        y0 = np.interp(xs_, xc, yc)[None, :]
+        s_ = k * np.clip(0.6 + _waves(waves[:3], xs_), 0.05, 1.3)
+        for xp, sg, gn in bumps:
+            s_ = s_ + k * gn * np.exp(-0.5 * ((xs_ - xp) / sg) ** 2)
+        d_ = dep * np.clip(1.0 + _waves(waves[3:], xs_), 0.35, 2.0)
+        yy, xx = Ys[i0:i1][:, None], xs_[None, :]
+        dist = (yy - y0) * dr
+        if edge is not None:
+            d_ = d_[None, :] * np.clip(1.0 + 0.35 * edge(xx + 0 * yy, yy + 0 * xx), 0.4, 1.8)
+        v = np.clip(s_, 0.0, 1.0) * (1.0 - nz.smoothstep(0.55, 1.0, dist / d_)) * (0.65 + 0.35 * np.exp(-dist / d_))
+        v = np.where(dist >= 0.0, v, 0.0)
+        can[i0:i1, j0:j1] = np.maximum(can[i0:i1, j0:j1], v)
+    return can.reshape(H, ss, W, ss).mean(axis=(1, 3))
+
+
+def _streaks_alpha(L):
+    """The wall's streaks alpha as the composite lays it (and saves it): with its families and under a repaint."""
+    if "streaks" not in L:
+        return None
+    if L["streaks"].get("_effective"):
+        return L["streaks"]["alpha"]
+    al = family_alpha("streaks", L.get("_tint"), L["streaks"]["alpha"], L["streaks"].get("amount"))
+    if "repaint" in L:
+        al = al * (1.0 - 0.30 * L["repaint"]["alpha"])
+    return al
+
+
+def prop_streaks(props, base, ppm, name, code, hard=None, feed=None):
+    """Round M: a prop class's run-off profile at the plane's own density (box-filtered), 0 off the class."""
+    m = np.asarray(props) == code
+    out = np.zeros(m.shape, F32)
+    SL = prop_streak_list(props, base, ppm, name, code, hard, feed)
+    if not m.any() or (not len(SL["stk"]) and not SL["sheet"]):
+        return out
+    ys, xs = np.nonzero(m)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    ss = max(1, int(np.ceil(1.0 / (ppm * PSTK_SS_M))))
+    out[y0:y1, x0:x1] = prop_streak_raster(SL, (np.arange(x0, x1) + 0.5) / ppm, (np.arange(y0, y1) + 0.5) / ppm, ss)
+    return np.where(m, out, 0.0).astype(F32)
+
+
+def layer_props(plane, base_rgb, A, L, rec_extra=None):
     """Round L: the props' dirt: the wall's darkening around each prop (a reach-weighted mean of the painted wall's D,
     PROP_REACH_M, the far fallback for an isolated prop such as the rooftop tank), times the material's response
     (PROP_RESP), loaded toward each prop's top edges with run-off streaks below them; on FRP green-black growth in the
-    lower part from E 12 and rust bleed under the flange bolts. Returns (alpha, colour) or None."""
+    lower part from E 12 and rust bleed under the flange bolts. Returns (alpha, colour) or None.
+    Round M: on the tank and the roof-edge band alpha = rest + stkc x the drawn run-off (prop_streaks), stkc at most the
+    headroom to PSTK_MAX, the colour the film's mixed with the runs' (PSTK_COL) by their share; rec_extra (a dict) takes
+    'rest', 'stkc' and the film's 'colour' for the fine stage."""
     props = np.asarray(plane["props"])
     pm = props > 0
     if not pm.any():
@@ -3384,23 +3698,44 @@ def layer_props(plane, base_rgb, A, L):
     load = PROP_LOAD[0] + PROP_LOAD[1] * np.exp(-d / (PROP_LOAD[2] * ppm))
     key = ("props", plane.get("name", ""))
     stk = 1.0 + PROP_STREAK[0] * nz.gfield((H, W), PROP_STREAK[1] * ppm, key + ("stk",), aniso=(8.0, 1.0))
+    frp = props == 10
+    drawn = np.zeros((H, W), bool)                        # round M: the classes whose run-off is drawn
+    stkc = np.zeros((H, W), F32)
+    prof = np.zeros((H, W), F32)
+    if PSTK_ON:
+        for c_ in PSTK:
+            mc_ = props == c_
+            if mc_.any() and (c_ != 10 or FRP_L3):
+                drawn |= mc_
+                fd_ = _streaks_alpha(L) if c_ in PROP_FLUSH else None
+                prof = np.where(mc_, prop_streaks(props, base_rgb, ppm, plane.get("name", ""), c_,
+                                                  plane.get("steel"), fd_), prof)
+        stk = np.where(drawn, 1.0, stk)
+        load = np.where(np.isin(props, PROP_FLUSH), 1.0, load)
     tgt = np.clip(Dn * resp * load * np.clip(stk, 0.3, 2.0), 0.0, 0.85)
+    if PSTK_ON:
+        band = drawn & ~frp
+        tgt = np.where(band, np.clip(Dn * resp * BAND_WASH, 0.0, 0.85), tgt)
+        stkc = np.where(band, BAND_STK_K * Dn * resp, stkc)
     col = np.broadcast_to(np.array(PROP_COL, F32), A.shape).copy()
     E = float(plane.get("_E", 0.0))
-    frp = props == 10
     if frp.any() and FRP_L3:                              # L3: the tank's streaks start at its top edge and flange rows
         seam_rows = _frp_seam_rows(frp, base_rgb, ppm)
-        src = (top & frp).copy()
-        for y in seam_rows:
-            src[y] |= frp[y]
-        prof = _frp_streaks(frp, src, ppm, key)
         flg = np.zeros((H, W), F32)
         dpx = max(1, int(round(FRP_FLANGE[0] * ppm)))
         for y in seam_rows:
             for k_ in range(1, dpx + 1):
                 if y + k_ < H:
                     flg[y + k_] = np.maximum(flg[y + k_], (1.0 - (k_ - 1) / dpx) * frp[y + k_])
-        tf = Dn * resp * load * (FRP_WASH + FRP_STREAK_K * prof) + FRP_FLANGE[1] * flg * Dn
+        if PSTK_ON:
+            tf = Dn * resp * load * FRP_WASH_M + FRP_FLANGE[1] * flg * Dn
+            stkc = np.where(frp, FRP_STK_K * Dn * resp * load, stkc)
+        else:
+            src = (top & frp).copy()
+            for y in seam_rows:
+                src[y] |= frp[y]
+            prof = _frp_streaks(frp, src, ppm, key)
+            tf = Dn * resp * load * (FRP_WASH + FRP_STREAK_K * prof) + FRP_FLANGE[1] * flg * Dn
         tgt = np.where(frp, np.clip(tf, 0.0, 0.85), tgt)
         col[frp] = np.array(C_FRP_DIRT, F32)
     if frp.any() and E > FRP_ALGAE[0]:                    # growth on the tank's lower part, darker on the shaded north
@@ -3421,6 +3756,10 @@ def layer_props(plane, base_rgb, A, L):
         col = col + (np.array(C_ALGAE, F32) - col) * np.clip(ga / max(FRP_ALGAE[1], 1e-6), 0, 1)[..., None]
         tgt = np.maximum(tgt, np.clip(tgt + ga * Dn.mean(), 0, 0.85) * frp)
     alpha = np.clip(np.where(pm, tgt, 0.0), 0.0, 0.95).astype(F32)   # L: the wall's dirt alpha, scaled per material
+    if PSTK_ON:                                           # round M: the drawn run-off over the rest, within PSTK_MAX
+        stkc = np.where(drawn, np.clip(np.minimum(stkc, PSTK_MAX - alpha), 0.0, None), 0.0).astype(F32)
+        rest = alpha.copy()
+        alpha = (rest + stkc * prof).astype(F32)
     ra = float(plane.get("_rust_a", 0.0))
     if frp.any() and ra > FRP_BLEED[0]:                   # rust bleed under the bolt lines (the flange seams)
         lum_ = luminance(base_rgb)
@@ -3445,6 +3784,17 @@ def layer_props(plane, base_rgb, A, L):
                     f = 1.0 - (yy - y) / float(ln + 1)
                     alpha[yy, x] = np.maximum(alpha[yy, x], 0.55 * f)
                     col[yy, x] = c_r
+                    if PSTK_ON:                           # round M: the bleed is part of the rest
+                        rest[yy, x] = alpha[yy, x]
+                        stkc[yy, x] = 0.0
+    if PSTK_ON:                                           # round M: the runs' own colour, by their share of the alpha
+        colf = col.astype(F32).copy()
+        w_ = np.where(alpha > 1e-6, stkc * prof / np.maximum(alpha, 1e-6), 0.0)
+        for c_, cs_ in PSTK_COL.items():
+            sel = drawn & (props == c_)
+            col[sel] = col[sel] + (np.array(cs_, F32) - col[sel]) * w_[sel][:, None]
+        if rec_extra is not None:                         # the step keeps the film's colour; the fine stage mixes
+            rec_extra["rest"], rec_extra["stkc"], rec_extra["colour"] = rest, stkc, colf
     return alpha, col.astype(F32)
 
 

@@ -41,6 +41,7 @@ python -I render_player_j.py <out_dir> <dir> [view ...]   # player views at 1:1:
 python -I pipeline_k.py <tag> [N]       # round K: presets, and the rust sweep as soon as Typical's gains are solved
 python -I render_player_k.py <build_dir> <out_dir> [--spec view,...] [view ...]   # round K: player views; --spec adds the sheen's sky-reflection pair
 python -I pipeline_l.py <tag> [N]       # round L: presets, Decayed and the years-vacant steps, and the rust control on its curve
+python -I pipeline_m.py <tag> [N]       # round M: presets, the rust control on its curve, and rust 1.25 alone (no Decayed)
 ```
 
 `pipeline_k.py` reads `real/<tag>_slots.txt`, when present, as the number of builds at once, so two pipelines can share
@@ -61,6 +62,26 @@ places). `real_planes.py` turns the captures into planes with their features: to
 corner heads, fixings, shelter, flow starts at depth steps, and the construction joints on the
 solid walls. `run_proto.py` holds the build loop and the stand-in planes (`facade_synth.py`) used
 for fast iteration.
+
+## Accepted builds, round M
+
+Rulebook 1.10 (round M), 100 rules; no rule's measure or band changed. A fix round on round L's review page: the bars'
+coat failure is placed as bites of uneven depth from each edge instead of an even outline (R12c: 86 % of the edge rust
+in the outer quarters at Derelict, 81 % at rust 1.0 and 1.25, was 99 %; the floor is 70 %), the walkway groove's crack is
+a zigzag (N6's path: 0.8 / 1.56 / 1.56 mm off line and 16 / 15 / 14 direction changes per 10 cm at Typical / Worn /
+Derelict), and the rooftop tank and the roof-edge band are drawn at the fine grid with runs in clusters (A7 on the south
+front at Derelict: the tank 0.94x and the band 0.84x the wall's colour change). The amounts decided at 50 px/m are
+unchanged for the bars and the crack; the tank and the band were regenerated, so every build was rebuilt. Accepted
+presets: New, Kept, Typical, Worn, Derelict (pipeline 103, every one through the gate and the texture checks). Decayed
+and the years-vacant steps were not built this round.
+
+At Typical's solved gains (1.9599,1.2530,0.7089):
+
+| Control | Accepted steps | Rejected steps | Series |
+|---|---|---|---|
+| rust, on its curve (the control's 0-1.0 set rust 0, 0.25, 0.38, 0.51, 0.75, 1) | 0, 0.2, 0.4, 0.6, 0.8, 1 | none | accepted |
+
+Rust 1.25 (past the control's top, the extreme look) was built alone and accepted.
 
 ## Accepted builds, round L
 

@@ -130,8 +130,27 @@ EDGE_MAX_M = 0.12           # members this wide or narrower take the placement (
 EDGE_RAG = (0.20, 0.08)     # the boundary's raggedness, in the across rank: blister-scale bulges and fine teeth
 EDGE_RAG_M = (0.012, 0.003) # their scales along the member (m); across, a third of that
 EDGE_MARGIN_PX = 1.5        # a fresh rust margin where rust meets the exposed steel
+# round M (the lead's review of round L's rails at 1:1: every bar the same outline, rust down both edges at one width,
+# the exposed steel a sliver; the user, round K: "The metal gets exposed before the rust can build"): the loss a row's
+# 50 px/m share says is placed as bites of uneven depth from each arris (lognormal along the bar, wider spread while
+# little is lost, so a young failure is separate chips and an old one a ragged band), split unevenly between the two
+# arrises (a slow field, a small lean to one side), the rust's share of each bite varying, so some bites are bare steel
+# and others rusted through; the oldest rust (at the arris) darker. A row's mean shares stay the 50 px/m ones.
+EDGE_CHIPS = True
+EDGE_CHIP_KY = (1.5, 0.6, 1.2)  # the along-bar scale of the bite, split and rust-share fields (x the tile's 1.7-7 cm)
+EDGE_CHIP_PPM = (125.0, 60.0)   # the fields' tile level (px/m): smooth over 8 mm (bites longer than deep), 16 mm
+EDGE_CHIP_SIG = (1.0, 0.45)     # the bite depth's log spread: while little is lost, when most is
+EDGE_SIDE = (0.06, 0.22)        # the left arris's share of the loss: its lean from a half, its spread
+EDGE_SIDE_EVEN = 0.9            # the split's lean and spread x (1 - this) once the paint is nearly gone
+EDGE_RHO_EVEN = 0.8             # the rust share's spread x (1 - this) at heavy loss
+EDGE_FULL_G = 0.0               # the bite depth's spread kept (0) or evened (1) at heavy loss
+EDGE_FULL_GAIN = 0.12           # the bites' depth x (1 + this) at heavy loss (overlapping bites lose area)
+EDGE_FULL = (0.55, 0.92)        # from this loss the split evens out: the last paint goes from both sides
+EDGE_RHO_VAR = 0.6              # the rust's share of a bite: its spread
+EDGE_MOTTLE = 0.14              # the edge rust's grain: its albedo x (1 +- this), at a third of the wall's detail scale
+EDGE_OLD = (0.75, 0.6)         # dark old rust at the arris: weight, the part of the rust band's depth it fades over
 RAIL_BAND = True
-RAIL_MAX_M = 0.07           # a column run of steel this tall or shorter is a rail
+RAIL_MAX_M = 0.07          # a column run of steel this tall or shorter is a rail
 RAIL_RAG = 0.30             # the band's lower edge ragged by this much (in the arris rank)
 RAIL_WIDE = True            # L3: a rail is a row-run of steel wider than the members (EDGE_MAX_M), so the rail above a
 #                             bar (one tall column run with it) is rail too
@@ -150,6 +169,29 @@ CRACK_W_M = (0.00035, 0.00020)  # the line's half-width and its variation (m)
 CRACK_OCT = ((0.00125, 0.000225), (0.0025, 0.000375), (0.005, 0.00063), (0.010, 0.00071), (0.020, 0.00094),
              (0.050, 0.00080), (0.100, 0.00100))
 CRACK_SOFT_M = 0.0040           # the offset soft-limited here (tanh), never past CRACK_MAX_M
+# round M (the art director, after L3 read as a smooth seismograph trace): a zigzag: straight segments joined at sharp
+# kinks (5-20 mm, 10-43 deg off the joint), 0.7 mm wide at least, to 1.6 mm at kinks and steps, en-echelon steps
+# (1-2 per 0.1 m, parallel, clear of each other), rare spurs; straight overall.
+# Built per block of CRACK_BLOCK_M along the joint from a hash of (block, salt): the same path in every crop.
+CRACK_ZIG = True
+CRACK_BLOCK_M = 0.096           # the block; its ends sit on a slow meander (CRACK_ANCHOR_M)
+CRACK_ANCHOR_M = (0.0007, 0.0008, 4)   # the meander at block ends: std per block, std per 4 blocks (interpolated)
+CRACK_LEN_M = (0.0085, 0.50, 0.0050, 0.020)   # segment length: lognormal median, sigma, clipped to lo-hi (m)
+CRACK_ANG = (0.30, 0.45, 0.17, 0.75)   # |angle| off the joint (rad) at 8.5 mm: median, lognormal sigma, clip (10-43 deg)
+CRACK_FLIP = 0.88               # the next segment turns the other way (a zigzag) with this chance
+CRACK_ZMAX_M = 0.0024           # the zigzag turns back before this far off the block's line (a long segment: shallower)
+CRACK_HW_M = (0.00040, 0.25, 0.00035, 0.00060)   # the half-width at each knot: lognormal median, sigma, clip (m)
+CRACK_KINK_M = (0.00060, 0.0030)    # the bulge at a kink: half-width per radian of turn (m), its reach along (m)
+CRACK_HW_MAX_M = 0.00080        # the half-width at most (1.6 mm wide)
+CRACK_ECH = (0.20, 0.0015, 0.0024, 0.0030, 0.0060, 0.00025)   # en-echelon: chance per knot (3 knots apart at least),
+#                                 side step lo-hi, overlap lo-hi, the bulge at the step (m); the step clear of the line's width
+CRACK_SPUR = (0.04, 0.0025, 0.0050, 0.40, 0.70)     # spur: chance per kink, length lo-hi (m), angle lo-hi (rad)
+CRACK_TIP_M = 0.0010            # a tip (step or spur) narrows over this, to CRACK_HW_M[2] at least
+CRACK_LIM_M = 0.0042            # knots and spur tips held within this of the joint's centre line
+CRACK_DARK = 0.65               # the albedo x (1 - this x the line's pixel coverage): x 0.35 where covered, as round L
+CRACK_PER_JOINT = 7.31          # m: the path's offset along the joint per coarse row (or column) of the joint
+CRACK_ROUGH_M = (0.00012, 0.00022)   # the line roughened across: by the crack detail at 1 mm, at a third of that (m)
+CRACK_MASK = 0.30             # coverage above this is the crack (ext["groove_crack"], N6)
 SURF_FINE = True
 SURF_OFF = (41.7, 23.3)     # m: the detail's offset per surface colour (x, y) x the colour
 EXTRA = {}                  # (plane, key) -> an array a build lacks (the test loops: 'surf' for a round-J build)
@@ -484,6 +526,9 @@ def compose(d, plane, box, ppm, clean_only=False, layers=None, salt=7):
         cap = None
         cls = nearest_up(R.win(cls50), R.cy, R.cx)
         steel = nearest_up(R.win(z["steel"]), R.cy, R.cx) > 0 if "steel" in z.files else cls == 7
+    pcode = None
+    if PROPS_FINE and cap is None and "props" in z.files:          # round M: the props' edges inside the pixel
+        cls, pcode, pedge = props_edges(d, plane, z, R, cls, steel)
     wall50 = np.isin(R.win(cls50), (1, 2))
     wall = np.isin(cls, (1, 2))
     base50 = R.win(z["base"]).astype(F32)
@@ -499,6 +544,8 @@ def compose(d, plane, box, ppm, clean_only=False, layers=None, salt=7):
         YY = YY + SURF_OFF[1] * np.maximum(surf_f, 0)
     co = coat_at(XX, YY, ppm, salt)
     A = np.where(wall[..., None], Aw * co["hp"], A)
+    if pcode is not None:                                          # round M: the props' clean surface
+        A = props_clean(A, d, plane, z, R, XX, YY, pcode, pedge, steel | wall, salt)
     h, cav = co["h"], co["cav"]
     h_extra = np.zeros(cls.shape, F32)          # joints and breaks: smooth, their slopes from finite differences
     if PITS_ON:                                  # round J: the concrete's larger voids show through the paint
@@ -559,8 +606,14 @@ def compose(d, plane, box, ppm, clean_only=False, layers=None, salt=7):
         ext = {}
         pr50 = (R.win(z["props"]) > 0) if "props" in z.files else None          # round L: the props
         prf = (nearest_up(pr50.astype(np.uint8), R.cy, R.cx) > 0) & ~steel if pr50 is not None else None
+        if pcode is not None:                    # round M: the props' fine map (edges inside the pixel)
+            prf = (pcode > 0) & ~steel
+        pex = props_extra(d, plane, z, R) if pcode is not None else None
+        if pex is not None:
+            pex["code_f"] = pcode
         A = replay(A, load_steps(d, plane), R, XX, YY, wall, cls, salt, layers=layers, rec=co["rec"],
-                   masks={"wall50": wall50, "steel50": st50, "steel": steel, "jz": jz, "props50": pr50, "props": prf},
+                   masks={"wall50": wall50, "steel50": st50, "steel": steel, "jz": jz, "props50": pr50, "props": prf,
+                          "props_ex": pex},
                    extra=ext)
         if jz is not None:                       # round K: the groove's floor (crack, dirt) and the lips' chips
             A = groove_floor(A, d, plane, R, XX, YY, jz, ext, salt)
@@ -708,6 +761,141 @@ def crack_path_l2(s, salt):
     return (o0 + (o1 - o0) * f).astype(F32), slope.astype(F32)
 
 
+def _crack_anchor(b, salt):
+    """Round M: the zigzag's line at the start of block b (m off the joint's centre line): a fast and a slow meander."""
+    n = lambda i, j: float(wd.norm_ppf(np.clip(wd.hash01(np.array([i], np.int64), j, salt), 1e-4, 1 - 1e-4))[0])
+    k = CRACK_ANCHOR_M[2]
+    q = b // k
+    f = (b - q * k) / k
+    f = f * f * (3 - 2 * f)
+    return CRACK_ANCHOR_M[0] * n(b, 51) + CRACK_ANCHOR_M[1] * (n(q, 53) + (n(q + 1, 53) - n(q, 53)) * f)
+
+
+def crack_block(b, salt):
+    """Round M: the zigzag's segments in block b along the joint: rows (s0, o0, s1, o1, w0, w1, bulge0, bulge1, tip0, tip1)
+    in metres (s along the joint, o off its centre line). A pure function of (b, salt)."""
+    rng = np.random.default_rng(int(wd.hash_u32(np.array([b], np.int64), 41, salt)[0]))
+    BL = CRACK_BLOCK_M
+    lo, hi = CRACK_LEN_M[2], CRACK_LEN_M[3]
+    pos = [0.0]
+    while True:
+        L = float(np.clip(CRACK_LEN_M[0] * np.exp(CRACK_LEN_M[1] * rng.standard_normal()), lo, hi))
+        if pos[-1] + L > BL - lo:
+            break
+        pos.append(pos[-1] + L)
+    if len(pos) > 1 and BL - pos[-1] < lo:
+        pos.pop()
+    pos.append(BL)
+    n = len(pos) - 1
+    jump = [False] * n                                    # an en-echelon step at knot i, three knots apart at least
+    for i in range(1, n):
+        jump[i] = bool(rng.random() < CRACK_ECH[0]) and not any(jump[max(0, i - 2):i])
+    zs, ze, cur, sg, a_prev, sg_prev = [], [], 0.0, (1.0 if rng.random() < 0.5 else -1.0), CRACK_ANG[0], 1.0
+    for i in range(n):
+        L = pos[i + 1] - pos[i]
+        if jump[i]:
+            st_ = float(rng.uniform(CRACK_ECH[1], CRACK_ECH[2]))
+            cur += -np.sign(cur) * st_ if abs(cur) > 0.0005 else (st_ if rng.random() < 0.5 else -st_)
+        a = CRACK_ANG[0] * np.exp(CRACK_ANG[1] * rng.standard_normal()) * (0.0085 / L) ** 0.3
+        a = float(np.clip(a, CRACK_ANG[2], CRACK_ANG[3]))
+        if jump[i]:                                       # past a step: parallel to the piece before (no crossing)
+            a, sg = a_prev * float(rng.uniform(0.85, 1.15)), sg_prev
+        elif rng.random() < CRACK_FLIP:
+            sg = -sg
+        dz = sg * L * np.tan(a)
+        if jump[i]:
+            dz = float(np.clip(cur + dz, -CRACK_ZMAX_M, CRACK_ZMAX_M)) - cur
+        elif abs(cur + dz) > CRACK_ZMAX_M:                # turn back toward the line
+            sg = -np.sign(cur) if cur != 0 else -sg
+            dz = sg * L * np.tan(a)
+            if abs(cur + dz) > CRACK_ZMAX_M:              # a long one: shallower, to the far side at most
+                dz = sg * CRACK_ZMAX_M * float(rng.uniform(0.4, 1.0)) - cur
+        zs.append(cur)
+        cur += dz
+        a_prev, sg_prev = abs(float(np.arctan(dz / L))), (1.0 if dz >= 0 else -1.0)
+        ze.append(cur)
+    a0, a1 = _crack_anchor(b, salt), _crack_anchor(b + 1, salt)
+    line = lambda s: a0 + (a1 - a0) * s / BL - cur * s / BL           # the block's line, the zigzag's residue bridged out
+    S0 = np.array(pos[:-1])
+    S1 = np.array(pos[1:])
+    O0 = np.clip(np.array(zs) + line(S0), -CRACK_LIM_M, CRACK_LIM_M)
+    O1 = np.clip(np.array(ze) + line(S1), -CRACK_LIM_M, CRACK_LIM_M)
+    wk = np.clip(CRACK_HW_M[0] * np.exp(CRACK_HW_M[1] * rng.standard_normal(n + 1)), CRACK_HW_M[2], CRACK_HW_M[3])
+    th = np.arctan((O1 - O0) / (S1 - S0))
+    turn = np.zeros(n + 1)
+    turn[1:-1] = np.abs(np.diff(th))
+    bul = np.minimum(CRACK_KINK_M[0] * turn * rng.uniform(0.6, 1.3, n + 1), CRACK_HW_MAX_M)
+    for i in range(1, n):
+        if jump[i]:
+            bul[i] = CRACK_ECH[5]
+    eb, ef = np.zeros(n + 1), np.zeros(n + 1)              # at a step: the overlap back (next piece) and on (last piece)
+    for i in range(1, n):
+        if jump[i]:
+            eb[i], ef[i] = 0.5 * rng.uniform(CRACK_ECH[3], CRACK_ECH[4], 2)
+            dl, dt = O0[i] - O1[i - 1], np.tan(th[i]) - np.tan(th[i - 1])   # the step, the pieces' converging slope
+            room = max(abs(dl) - 2.5 * CRACK_HW_M[2], 0.0) / max(abs(dt), 1e-6)   # the gap kept clear of both widths
+            if dt * dl < 0:
+                ef[i] = max(min(ef[i], room), 0.0005)
+            else:
+                eb[i] = max(min(eb[i], room), 0.0005)
+    rows = []
+    for i in range(n):
+        s0, o0, s1, o1 = S0[i], O0[i], S1[i], O1[i]
+        t0 = t1 = 0.0
+        if jump[i]:                                       # starts before the step's knot, a tip (the overlap)
+            e = eb[i]
+            s0, o0, t0 = s0 - e, np.clip(o0 - e * np.tan(th[i]), -CRACK_LIM_M, CRACK_LIM_M), 1.0
+        if i + 1 < n and jump[i + 1]:                     # runs on past it, a tip
+            e = ef[i + 1]
+            s1, o1, t1 = s1 + e, np.clip(o1 + e * np.tan(th[i]), -CRACK_LIM_M, CRACK_LIM_M), 1.0
+        rows.append((s0, o0, s1, o1, wk[i], wk[i + 1], bul[i], bul[i + 1], t0, t1))
+    for i in range(1, n):                                 # spurs: short forward branches off a kink
+        if any(jump[max(0, i - 1):i + 2]) or rng.random() >= CRACK_SPUR[0]:   # not by a step (no crossings)
+            continue
+        L = float(rng.uniform(CRACK_SPUR[1], CRACK_SPUR[2]))
+        ang = float(rng.uniform(CRACK_SPUR[3], CRACK_SPUR[4]))
+        side = -np.sign(O1[i] - O0[i]) or 1.0             # away from the next segment: no closed triangle
+        s1, o1 = S0[i] + L * np.cos(ang), np.clip(O0[i] + side * L * np.sin(ang), -CRACK_LIM_M, CRACK_LIM_M)
+        rows.append((S0[i], O0[i], s1, o1, wk[i], CRACK_HW_M[2], 0.5 * bul[i], 0.0, 0.0, 1.0))
+    R_ = np.array(rows, np.float64)
+    R_[:, 0] += b * BL
+    R_[:, 2] += b * BL
+    return R_
+
+
+def crack_cover(s, o, ppm, salt):
+    """Round M: the zigzag's pixel coverage (0-1, a box filter across the line) at points s along the joint, o off its
+    centre line (m), at ppm pixels per metre. Each point looks at the six segments nearest by start."""
+    s = np.asarray(s, np.float64)
+    o = np.asarray(o, np.float64)
+    if s.size == 0:
+        return np.zeros(s.shape, F32)
+    bs = np.unique(np.floor(s / CRACK_BLOCK_M).astype(np.int64))
+    bs = np.unique(np.concatenate([bs - 1, bs, bs + 1]))
+    SG = np.concatenate([crack_block(int(b), salt) for b in bs])
+    smin = np.minimum(SG[:, 0], SG[:, 2])
+    SG = SG[np.argsort(smin, kind="stable")]
+    smin = np.minimum(SG[:, 0], SG[:, 2])
+    idx = np.searchsorted(smin, s, side="right") - 1
+    cov = np.zeros(s.shape, np.float64)
+    for k in range(-4, 2):
+        j = np.clip(idx + k, 0, len(SG) - 1)
+        s0, o0, s1, o1, w0, w1, b0, b1, t0, t1 = (SG[j, c] for c in range(10))
+        vx, vy = s1 - s0, o1 - o0
+        ln = np.sqrt(vx * vx + vy * vy)
+        t = np.clip(((s - s0) * vx + (o - o0) * vy) / np.maximum(ln * ln, 1e-12), 0, 1)
+        dd = np.hypot(s - s0 - t * vx, o - o0 - t * vy) * ppm
+        la, lb = t * ln, (1 - t) * ln
+        hw = w0 + (w1 - w0) * t + b0 * np.clip(1 - la / CRACK_KINK_M[1], 0, 1) ** 1.5 + b1 * np.clip(1 - lb / CRACK_KINK_M[1], 0, 1) ** 1.5
+        hw = np.minimum(hw, CRACK_HW_MAX_M)
+        hw = np.where(t0 > 0, np.maximum(hw * np.clip(la / CRACK_TIP_M, 0, 1), CRACK_HW_M[2]), hw)
+        hw = np.where(t1 > 0, np.maximum(hw * np.clip(lb / CRACK_TIP_M, 0, 1), CRACK_HW_M[2]), hw)
+        hp = hw * ppm
+        c = np.clip(np.minimum(dd + 0.5, hp) - np.maximum(dd - 0.5, -hp), 0, 1)
+        cov = np.maximum(cov, c)
+    return cov.astype(F32)
+
+
 def groove_floor(A, d, plane, R, XX, YY, jz, ext, salt):
     """Round K: in the groove: dirt in the floor (sealant bleed and run-off, by the local soiling), a hairline crack along
     part of the joint (years since repaint), chips on the lips (by the local paint failure)."""
@@ -728,7 +916,21 @@ def groove_floor(A, d, plane, R, XX, YY, jz, ext, salt):
     if ck > 0:
         g = wd.hex_g(tile("crack"), XX, YY, 0.20, salt + 404, ppm_out=R.ppm)
         along = wd.norm_cdf(wd.band_g(tile("streak"), YY, XX, 0.3, salt + 405, ppm_out=R.ppm))   # breaks along the joint
-        if CRACK_SEG_M and "sgn" in jz:                 # round L: a polyline of short segments, straight overall
+        if CRACK_ZIG and "sgn" in jz:                   # round M: a zigzag, its width by pixel coverage
+            on = (along < ck) & fl
+            sd = jz["dj"] * np.where(jz["sgn"] != 0, jz["sgn"], 1.0)
+            cov = np.zeros(fl.shape, F32)
+            s_ = np.where(jz["horiz"], XX, YY)
+            if CRACK_PER_JOINT:                         # M: each joint its own stretch of the path (parallel joints matched)
+                s_ = s_ + CRACK_PER_JOINT * np.floor(np.where(jz["horiz"], YY, XX) * P50)
+            if CRACK_ROUGH_M[0] > 0 or CRACK_ROUGH_M[1] > 0:   # M: a fracture's grain: the ruled segments roughened
+                g2_ = wd.hex_g(tile("crack"), XX * 3.0, YY * 3.0, 0.60, salt + 408, ppm_out=R.ppm / 3.0)
+                sd = sd + CRACK_ROUGH_M[0] * np.clip(g, -2, 2) / 2.0 + CRACK_ROUGH_M[1] * np.clip(g2_, -2, 2) / 2.0
+            cov[on] = crack_cover(s_[on], sd[on], R.ppm, salt + 407)
+            A = (A * (1.0 - CRACK_DARK * cov)[..., None]).astype(F32)
+            if ext is not None:
+                ext["groove_crack"] = cov > CRACK_MASK
+        elif CRACK_SEG_M and "sgn" in jz:               # round L: a polyline of short segments, straight overall
             hz = jz["horiz"]
             s_ = np.where(hz, XX, YY)                    # along the joint (m)
             sd = jz["dj"] * np.where(jz["sgn"] != 0, jz["sgn"], 1.0)   # signed distance from its centre line
@@ -737,9 +939,10 @@ def groove_floor(A, d, plane, R, XX, YY, jz, ext, salt):
             line = (dist < CRACK_W_M[0] + CRACK_W_M[1] * np.clip(g, -1.5, 1.5) / 1.5) & (along < ck) & fl
         else:
             line = (jz["dj"] < 0.35e-3 + 0.25e-3 * np.clip(g, -2, 2)) & (along < ck) & fl
-        A = np.where(line[..., None], A * 0.35, A).astype(F32)
-        if ext is not None:
-            ext["groove_crack"] = line
+        if not (CRACK_ZIG and "sgn" in jz):
+            A = np.where(line[..., None], A * 0.35, A).astype(F32)
+            if ext is not None:
+                ext["groove_crack"] = line
     reg = 0.0                                                   # the flaking around (0.5 m): lips 3-8x the open face
     if "peeling" in st:
         pr = _box_blur(np.asarray(R.win(st["peeling"]["alpha"]), np.float64), 12)
@@ -810,6 +1013,42 @@ def _rank_noise(XX, YY, salt, ppm):
     return (EDGE_RAG[0] * np.clip(g1, -2.5, 2.5) / 2.0 + EDGE_RAG[1] * np.clip(g2, -2.5, 2.5) / 2.0).astype(F32)
 
 
+def edge_place(el, er, t, wid, mem, x0, XX, YY, salt, ppm):
+    """Round M: where a member's coat has failed and rusted at the fine grid, from the 50 px/m shares of its width
+    (el lost, er rusted), its across coordinate t (0-1) and width (px): bites from each arris whose depth varies along
+    the member (lognormal, smooth over EDGE_CHIP_PPM: longer than deep; wider spread while little is lost), the loss
+    split unevenly between the arrises (evening out as the member loses its last paint), the rust the outer part of
+    each bite (its share varying, less so at heavy loss). Returns (rust, metal, q): q the depth into the rust band,
+    0 at the arris and 1 at its front."""
+    xs_ = np.arange(mem.shape[1], dtype=np.float64)[None, :]
+    xc = x0 + (xs_ - t * wid + 0.5 * wid) / ppm            # the member's centre line (m): the same down a bar
+    ky = EDGE_CHIP_KY
+    nl = wd.hex_g(tile("chip"), xc + 3.1, YY * ky[0], 0.20, salt + 521, ppm_out=EDGE_CHIP_PPM[0])
+    nr = wd.hex_g(tile("chip"), xc + 7.7, YY * ky[0], 0.20, salt + 522, ppm_out=EDGE_CHIP_PPM[0])
+    ns = wd.hex_g(tile("chip"), xc + 1.3, YY * ky[1], 0.20, salt + 523, ppm_out=EDGE_CHIP_PPM[1])
+    nh = wd.hex_g(tile("rust"), xc + 11.9, YY * ky[2], 0.20, salt + 524, ppm_out=EDGE_CHIP_PPM[0])
+    sg = EDGE_CHIP_SIG[0] + (EDGE_CHIP_SIG[1] - EDGE_CHIP_SIG[0]) * nz_smooth(0.15, 0.80, el)
+    gl = np.exp(sg * np.clip(nl, -3, 3) - 0.5 * sg * sg)
+    gr = np.exp(sg * np.clip(nr, -3, 3) - 0.5 * sg * sg)
+    full = nz_smooth(EDGE_FULL[0], EDGE_FULL[1], el)           # the last paint goes from both sides
+    sl = np.clip(0.5 + (EDGE_SIDE[0] + EDGE_SIDE[1] * ns) * (1.0 - EDGE_SIDE_EVEN * full), 0.12, 0.88)
+    fg = EDGE_FULL_G * full                                   # M: the bites keep their spread: the last paint is islands
+    kf = 1.0 + EDGE_FULL_GAIN * full                          # bites that meet waste loss: made up here
+    wl = kf * el * sl * (gl * (1.0 - fg) + fg)
+    wr = kf * el * (1.0 - sl) * (gr * (1.0 - fg) + fg)
+    tr = t + 0.5 * _rank_noise(XX, YY, salt, ppm)
+    rho = np.clip(er / np.maximum(el, 1e-4), 0.0, 1.0)
+    rv = EDGE_RHO_VAR * (1.0 - EDGE_RHO_EVEN * nz_smooth(0.3, 0.9, el))
+    hl = np.clip(1.0 + rv * nh, 0.15, 1.9)
+    hr = np.clip(1.0 - rv * 0.7 * nh + 0.5 * rv * np.clip(nr, -2, 2), 0.15, 1.9)
+    rl_w, rr_w = wl / kf * np.clip(rho * hl, 0, 1), wr / kf * np.clip(rho * hr, 0, 1)   # the rust keeps its own share
+    lost = mem & (el > 0.02) & ((tr < wl) | (1.0 - tr < wr))
+    rust_ = lost & (er > 0.01) & ((tr < rl_w) | (1.0 - tr < rr_w))
+    metal_ = lost & ~rust_
+    q = np.minimum(tr / np.maximum(rl_w, 1e-3), (1.0 - tr) / np.maximum(rr_w, 1e-3))
+    return rust_, metal_, q.astype(F32)
+
+
 def _edge_member(A, s, col, R, XX, YY, masks, salt, extra=None):
     """Round L: the coat's failure along each member's arrises at the fine grid. edge_l (the share of the width with
     the coat gone) and edge_r (the share rusted) at 50 px/m, upsampled along the steel, become a priority across the
@@ -823,9 +1062,13 @@ def _edge_member(A, s, col, R, XX, YY, masks, salt, extra=None):
     er = np.clip(masked_up(R.win(s["edge_r"]), st50, R.cy, R.cx), 0, 1) * st
     eu = np.clip(masked_up(R.win(s["edge_u"]), st50, R.cy, R.cx), 0, 1) * st if "edge_u" in s else np.zeros(st.shape, F32)
     mem, t, wid = member_coords(st, R.ppm, EDGE_MAX_M)
-    p = 2.0 * np.minimum(t, 1.0 - t) + _rank_noise(XX, YY, salt, R.ppm)
-    rust_ = mem & (er > 0.01) & (p < er)
-    metal_ = mem & ~rust_ & (el > 0.02) & (p < el)
+    q_arris = None
+    if EDGE_CHIPS:                                      # round M: bites of uneven depth from each arris
+        rust_, metal_, q_arris = edge_place(el, er, t, wid, mem, R.X[0], XX, YY, salt, R.ppm)
+    else:
+        p = 2.0 * np.minimum(t, 1.0 - t) + _rank_noise(XX, YY, salt, R.ppm)
+        rust_ = mem & (er > 0.01) & (p < er)
+        metal_ = mem & ~rust_ & (el > 0.02) & (p < el)
     rail_rust = rail_metal = None
     if RAIL_BAND:                                       # L2: the top rail's top face, a band from the top arris down
         rl_, rt_, _ = rail_coords(st & (wid > EDGE_MAX_M * R.ppm) if RAIL_WIDE else st, R.ppm)
@@ -854,7 +1097,13 @@ def _edge_member(A, s, col, R, XX, YY, masks, salt, extra=None):
     A = np.where(metal_[..., None], ct_, A).astype(F32)
     n3 = wd.norm_cdf(wd.hex_g(tile("rust"), XX * 4.0, YY * 4.0, DCORE_CELL * 4.0, salt + 513, ppm_out=R.ppm / 4.0))
     dk = (DCORE[2] * nz_smooth(DCORE[0], DCORE[1], eu) * np.clip((n3 - 0.30) / 0.35, 0, 1))
+    if q_arris is not None and EDGE_OLD[0] > 0:         # round M: the oldest rust sits at the arris: darker there
+        old_ = EDGE_OLD[0] * np.clip(1.0 - q_arris / EDGE_OLD[1], 0, 1) * nz_smooth(0.05, 0.30, er) * (0.55 + 0.45 * n3)
+        dk = np.clip(np.maximum(dk, old_ * mem), 0, 0.92)
     c = col + (C_DARK_K - col) * dk[..., None]
+    if EDGE_CHIPS and EDGE_MOTTLE > 0:                  # round M: rust is granular, not an even film
+        n4 = wd.norm_cdf(wd.hex_g(tile("rust"), XX * 3.0, YY * 3.0, 0.60, salt + 514, ppm_out=R.ppm / 3.0))
+        c = c * (1.0 + EDGE_MOTTLE * (n4 - 0.5) * 2.0)[..., None]
     near_m = metal_.copy()                              # the fresh margin: rust pixels within EDGE_MARGIN_PX of the steel
     r_ = max(1, int(round(EDGE_MARGIN_PX)))
     for dy in range(-r_, r_ + 1):
@@ -902,6 +1151,179 @@ def _run_member(A, a50, pk50, col, R, XX, YY, masks, salt, extra=None):
     return (A + (c_ - A) * a[..., None]).astype(F32)
 
 
+# round M (props; the user, round L: the rooftop tank "blurry, visibly lower resolution than its steel stand", its runs
+# "a comb"; the roof-edge band "smeared, blurred vertical stripes"): the tank (10) and the band (15) at the output density.
+# Their clean surface a smooth upsample of the class's own colour (its seams and mixed edge pixels kept crisp, nearest)
+# under a fine material grain; their dirt the generator's rest (a film, refined as the wall's soiling is: grain below
+# FILM_SPLIT_M, weak blotches above) plus the run-off drawn here from the generator's own streak list
+# (weather_fields.prop_streak_list / prop_streak_raster) with ragged edges and fibres, times the generator's weight
+# (stkc). Box-filtered to 50 px/m that is the generator's alpha (rest + stkc x the same drawing at 50 px/m).
+PROPS_FINE = True
+PROPS_GRAIN = {10: ("effl", 0.25, 0.035), 15: ("effl", 0.25, 0.05)}   # the clean grain: tile, cell (m), amplitude
+PROPS_CORE = 0.12           # a class's own surface: within this of its median luminance (else a seam or an edge pixel)
+PROPS_FILM = {10: (0.15, 0.08), 15: (0.25, 0.10)}   # the rest's film detail: grain, blotches (as FILM_WK)
+_PROPS_CACHE = {}
+
+
+def _props_median(d, plane, z):
+    k = (d, plane, "median")
+    if k not in _PROPS_CACHE:
+        pr = z["props"]
+        Y = z["base"].astype(F32) @ np.array([0.2126, 0.7152, 0.0722], F32)
+        _PROPS_CACHE[k] = {int(c): float(np.median(Y[pr == c])) for c in np.unique(pr) if c > 0}
+    return _PROPS_CACHE[k]
+
+
+def props_edges(d, plane, z, R, cls, steel):
+    """Round M: the props' fine class map, with the tank's and the band's horizontal edges placed inside the coarse
+    pixel where the generator places them (weather_fields.prop_edge_field: the edge pixel's coverage from its colour,
+    smoothed along the edge), so an edge that runs inside a pixel row is a straight line, not dashes (the band's top)
+    or a strip of mixed colour (its bottom). Returns (cls, props code, the class's fine pixels in its edge pixels)."""
+    import weather_fields as wf_
+    pr50 = R.win(z["props"])
+    code_f = nearest_up(pr50, R.cy, R.cx).astype(np.uint8)
+    edge_f = np.zeros(code_f.shape, bool)
+    cs = [int(c) for c in np.unique(pr50) if int(c) in PROPS_GRAIN]
+    if not cs:
+        return cls, code_f, edge_f
+    cls50, st50 = R.win(z["cls"]), (R.win(z["steel"]) > 0) if "steel" in z.files else None
+    iy = np.clip(np.round(R.cy).astype(np.int64), 0, pr50.shape[0] - 1)
+    ix = np.clip(np.round(R.cx).astype(np.int64), 0, pr50.shape[1] - 1)
+    u = (R.cy + R.cy0 + 0.5)[:, None] * np.ones((1, len(R.cx)))   # fine rows in the plane's rows: row y spans [y, y + 1)
+    cls = cls.copy()
+    for c in cs:
+        k_ = (d, plane, "edges", c)
+        if k_ not in _PROPS_CACHE:
+            hard = (z["steel"] > 0) if "steel" in z.files else None
+            _PROPS_CACHE[k_] = tuple(f.astype(F32) for f in wf_.prop_edge_field(z["props"], z["base"], c, hard))
+        m = pr50 == c
+        for side, es in zip((1, -1), _PROPS_CACHE[k_]):  # 1: the top edge (outside above), -1: the bottom edge
+            E = m & ~wf_._shift_rows(m, side, False)      # the class's first (last) pixel of each column run
+            Ein = E[iy][:, ix]                            # fine pixels in an edge pixel of the class
+            Eout = wf_._shift_rows(E, -side, False)[iy][:, ix]   # and in the pixel outside it
+            ef = R.win(es)[iy][:, ix]
+            inside = (u >= ef) if side > 0 else (u < ef)
+            st_out = wf_._shift_rows(st50, side, False)[iy][:, ix] if st50 is not None else np.zeros(Ein.shape, bool)
+            pr_out = wf_._shift_rows(pr50, side, 0)[iy][:, ix]
+            cl_out = wf_._shift_rows(cls50, side, 0)[iy][:, ix]
+            lose = Ein & np.isfinite(ef) & ~inside & ~st_out & ~steel   # the class's pixel is partly the neighbour
+            gain = Eout & np.isfinite(ef) & inside & (pr50[iy][:, ix] == 0) & ~steel   # the neighbour's partly the class
+            code_f = np.where(lose, pr_out, np.where(gain, c, code_f)).astype(np.uint8)
+            cls = np.where(lose, cl_out, cls)
+            cls = np.where(gain, cls50[np.clip(iy + side, 0, m.shape[0] - 1)][:, ix], cls)
+            edge_f |= (Ein | gain) & (code_f == c)
+    return cls, code_f, edge_f
+
+
+def props_clean(A, d, plane, z, R, XX, YY, code_f, edge_f, excl, salt):
+    """Round M: the tank's and the band's clean albedo at the fine grid: smooth over the class's own surface, nearest on
+    its seams (crisp), its colour on its edge pixels (placed by props_edges), times a fine grain (mean 1)."""
+    pr50 = R.win(z["props"])
+    cs = [int(c) for c in np.unique(pr50) if int(c) in PROPS_GRAIN]
+    if not cs:
+        return A
+    base50 = R.win(z["base"]).astype(F32)
+    Y50 = base50 @ np.array([0.2126, 0.7152, 0.0722], F32)
+    med = _props_median(d, plane, z)
+    for c in cs:
+        m50 = pr50 == c
+        core50 = m50 & (np.abs(Y50 / max(med[c], 1e-4) - 1.0) < PROPS_CORE)
+        mf = (code_f == c) & ~excl
+        if not mf.any():
+            continue
+        sm = masked_up(base50, core50, R.cy, R.cx)
+        corf = (nearest_up(core50.astype(np.uint8), R.cy, R.cx) > 0) | edge_f
+        tn, cell, amp = PROPS_GRAIN[c]
+        g = wd.hex_g(tile(tn), XX, YY, cell, salt + 401 + c, ppm_out=R.ppm)
+        gr = (1.0 + amp * np.clip(g, -2.5, 2.5) / 2.5)[..., None]
+        A = np.where(mf[..., None], np.where(corf[..., None], sm, A) * gr, A).astype(F32)
+    return A
+
+
+def props_extra(d, plane, z, R):
+    """Round M: the props step's rest and run-off weight (a round-M build) in the window, and the run-off lists of the
+    drawn classes present; None for an older build."""
+    fn = os.path.join(d, "steps_%s.npz" % plane)
+    k = (fn, "extra")
+    if k not in _PROPS_CACHE:
+        s = np.load(fn)
+        ex, feed = None, None
+        for i in range(int(s["n"])):
+            if str(s["s%d_name" % i]) == "streaks" and "s%d_alpha" % i in s.files:
+                feed = s["s%d_alpha" % i]                 # the wall's streaks, carried on down the flush props
+            if str(s["s%d_name" % i]) == "props" and "s%d_rest" % i in s.files and "s%d_stkc" % i in s.files:
+                ex = {"rest": s["s%d_rest" % i].astype(F32), "stkc": s["s%d_stkc" % i].astype(F32)}
+        if ex is not None:
+            ex["feed"] = feed
+        _PROPS_CACHE[k] = ex
+    ex = _PROPS_CACHE[k]
+    if ex is None:
+        return None
+    import weather_fields as wf_
+    pr50 = R.win(z["props"])
+    out = {"rest": R.win(ex["rest"]), "stkc": R.win(ex["stkc"]), "code50": pr50, "lists": {}}
+    for c in wf_.PSTK:
+        if (pr50 == c).any():
+            k2 = (d, plane, "list", c)
+            if k2 not in _PROPS_CACHE:
+                hard = (z["steel"] > 0) if "steel" in z.files else None
+                _PROPS_CACHE[k2] = wf_.prop_streak_list(z["props"], z["base"], P50, plane, c, hard,
+                                                        ex["feed"] if c in wf_.PROP_FLUSH else None)
+            out["lists"][c] = _PROPS_CACHE[k2]
+    return out
+
+
+def _props_fine(pa, ex, R, XX, YY, masks, salt):
+    """Round M: the tank's and the band's dirt at the fine grid: the rest as a film, plus the drawn run-off x stkc."""
+    import weather_fields as wf_
+    code_f = ex["code_f"]
+    drawn = np.zeros(pa.shape, bool)
+    prof = np.zeros(pa.shape, F32)
+    ss = max(1, int(np.ceil(1.0 / (R.ppm * wf_.PSTK_SS_M))))
+
+    def edge(x, y):
+        return wd.hex_g(tile("chip"), x, y, 0.20, salt + 7, ppm_out=R.ppm * ss)
+
+    def fibre(x, y):
+        return wd.band_g(tile("streak"), x, y, 0.35, salt + 9, ppm_out=R.ppm * ss)
+    for c, SL in ex["lists"].items():
+        mf = (code_f == c) & masks["props"]
+        if not mf.any():
+            continue
+        drawn |= mf
+        rows, cols = np.flatnonzero(mf.any(1)), np.flatnonzero(mf.any(0))
+        y0, y1, x0, x1 = rows[0], rows[-1] + 1, cols[0], cols[-1] + 1
+        p_ = wf_.prop_streak_raster(SL, R.X[x0:x1], R.Y[y0:y1], ss, edge=edge, fibre=fibre)
+        prof[y0:y1, x0:x1] = np.where(mf[y0:y1, x0:x1], p_, prof[y0:y1, x0:x1])
+    if not drawn.any():
+        return pa, None, None
+    p50 = masks["props50"]
+    rest = np.clip(masked_up(ex["rest"], p50, R.cy, R.cx), 0.0, 1.0)
+    stkc = np.clip(masked_up(ex["stkc"], p50, R.cy, R.cx), 0.0, 1.0)
+    g = wd.hex_g(tile("grime"), XX, YY, 0.30, salt, ppm_out=R.ppm)
+    rr_ = max(1, int(round(FILM_SPLIT_M * R.ppm / 2)))
+    lo_ = _box_blur(g, rr_)
+    hi_ = g - lo_
+    kn = (R.ppm, salt, "film_norm")                       # the split's spreads from a fixed patch, so every crop
+    if kn not in _PROPS_CACHE:                            # of a place scales its detail alike
+        xr = np.arange(512) / R.ppm
+        gr_ = wd.hex_g(tile("grime"), *np.meshgrid(xr, xr), 0.30, salt, ppm_out=R.ppm)
+        lr_ = _box_blur(gr_, rr_)
+        _PROPS_CACHE[kn] = (max(float((gr_ - lr_).std()), 1e-6), max(float(lr_.std()), 1e-6))
+    sh_, sl_ = _PROPS_CACHE[kn]
+    gs_ = np.zeros(pa.shape, F32)
+    for c, (wh_, wl_) in PROPS_FILM.items():
+        gs_ = np.where(code_f == c, wh_ * hi_ / sh_ + wl_ * lo_ / sl_, gs_)
+    gs_ = gs_ * (1.0 - FILM_DENSE * rest)
+    sa = stkc * prof
+    a = wd.refine_film(rest, gs_.astype(F32), 1.0) + sa
+    w = np.where(drawn, sa / np.maximum(a, 1e-6), 0.0).astype(F32)
+    cs = np.zeros(pa.shape + (3,), F32)
+    for c, c3 in wf_.PSTK_COL.items():
+        cs[code_f == c] = np.array(c3, F32)
+    return np.where(drawn, np.clip(a, 0.0, 0.95), pa).astype(F32), np.clip(w, 0.0, 1.0), cs
+
+
 def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=None, extra=None):
     """The generator's composite, step by step, at the fine grid with each layer refined."""
     lum = np.array([0.2126, 0.7152, 0.0722], F32)
@@ -933,6 +1355,10 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             col = np.broadcast_to(col.astype(F32), A.shape)
         if name == "props" and masks is not None and masks.get("props50") is not None:   # round L: on the props only
             pa = np.where(masks["props"], masked_up(a50, masks["props50"], R.cy, R.cx), 0.0)
+            if PROPS_FINE and masks.get("props_ex") is not None:      # round M: the film and the drawn run-off
+                pa, w_, cs_ = _props_fine(pa, masks["props_ex"], R, XX, YY, masks, salt + 11 * k)
+                if w_ is not None:                                     # the runs' own colour by their share
+                    col = col + (cs_ - col) * w_[..., None]
             A = (A + (col - A) * np.clip(pa, 0, 1)[..., None]).astype(F32)
             continue
         if name == "rust_run" and RUN_MEMBER and masks is not None and "peak" in s:   # round K
