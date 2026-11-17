@@ -83,6 +83,12 @@ At Typical's solved gains (1.9599,1.2530,0.7089):
 
 Rust 1.25 (past the control's top, the extreme look) was built alone and accepted.
 
+After the round's review (every question passed) one small change followed the user's note on Rust 1.25: as a bar
+loses its last paint, the paint left down its middle breaks into shorter pieces and a few small flakes stay near the
+edges (`EDGE_MIX` in `wx_hires.py`, the close-up stage only). R12c, R7c and R8c were re-run on the twelve builds and pass
+(R12c: 86 % at Derelict, 81 % at rust 1.0 and 1.25). The review's three-balcony views had been drawn without their
+200 px/m capture (half the bars came from the 50 px/m map as grey blocks); they were re-rendered with it.
+
 ## Accepted builds, round L
 
 Rulebook 1.9 (round L), 100 rules. New this round: the coat fails along the bars' edges and shows steel before rust builds (R12; R12c at the player's 1 m view; Derelict's uprights 48 % paint, 30 % exposed steel, 26 % rust by area), the top rail's top rusts along its length from Worn (R10), runs are narrower and read by their opacity (R8), every exterior surface weathers, the rooftop FRP tank and its stand included (A7), the top ends are at least as dirty as the wall (F6), the walkway groove's crack is jagged locally and straight overall (N6's path), and a years-vacant control with Decayed = Derelict + 25 years (Y1, Y3). Accepted presets: New, Kept, Typical, Worn, Derelict (pipeline 102, every one through the gate and the texture checks). After the pipeline three checks were corrected without changing anything drawn, and every build re-checked (patches `_patch_l22.py`-`_patch_l25.py` in the round's scratch, recorded as revisions): R3 read the tank's rusting stand as railing panels and, since the arris rust came in, no longer counted the rust at the feet; R7c read rust as bare metal from rust 1.0, where the arris rust covers the rust patches' metal rims; N6's crack-path clause never ran (the groove's direction did not reach the check; N6 now fails when it cannot measure the path). Decayed and Derelict + 5 and + 10 years were built and held back (`docs/redesign/research/decayed-preset-evaluation.md` action 3): past Derelict the rules that compare a zone with the open wall as a ratio saturate as the wall nears the dirt's own darkness, growth stops at the E 27.1 anchor, and the vacant steps are judged by Derelict's own bands.

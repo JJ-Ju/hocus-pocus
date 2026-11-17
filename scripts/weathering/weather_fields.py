@@ -138,8 +138,18 @@ def auto_amounts(cfg):
 # ---------------------------------------------------------------------------------------------
 # shared fields (cached per plane)
 
-TEXDIR = os.environ.get("WX_TEX", "C:/Users/jujun/AppData/Local/Temp/claude/C--Users-jujun-DEV-hocus-pocus/"
-                       "d956ad22-ff1d-47a8-a6c1-b1930b7bee4a/scratchpad/roundE/out/tex")
+def _texdir():
+    """The coat texture set: WX_TEX, else the repo's examples/danchi/tex/round_e, else roundE/out/tex beside a working
+    copy of the generator (two folders up). No machine-specific default."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for p in (os.path.join(here, "..", "..", "examples", "danchi", "tex", "round_e"),
+              os.path.join(here, "..", "..", "roundE", "out", "tex")):
+        if os.path.isdir(p):
+            return os.path.normpath(p)
+    return os.path.join(here, "tex")
+
+
+TEXDIR = os.environ.get("WX_TEX") or _texdir()
 _TEX = {}
 
 

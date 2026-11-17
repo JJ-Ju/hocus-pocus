@@ -148,6 +148,14 @@ EDGE_FULL_GAIN = 0.12           # the bites' depth x (1 + this) at heavy loss (o
 EDGE_FULL = (0.55, 0.92)        # from this loss the split evens out: the last paint goes from both sides
 EDGE_RHO_VAR = 0.6              # the rust's share of a bite: its spread
 EDGE_MOTTLE = 0.14              # the edge rust's grain: its albedo x (1 +- this), at a third of the wall's detail scale
+EDGE_MIX = (0.35, 0.07)     # round M answers (Rust 1.25: 'break up that middle strip of paint more, and still keep a few
+                            # rare flakes on the edges'): as a member loses its last paint, the share of the paint left in
+                            # the middle broken out as holes, and the share of the bared edge zones kept as flakes
+EDGE_MIX_K = (2.0, 1.6, 1.6, 1.0)   # their grain across and along the member: the holes', then the flakes'
+EDGE_MIX_PPM = 250.0        # the tile level they are sampled at (4 mm: pieces, not texel noise)
+EDGE_MIX_ZONE = 0.40        # the flakes' reach from an arris, as a share of the width: at this depth a flake needs
+EDGE_MIX_TAPER = 1.5        # this many more standard deviations of its field, so flakes thin out inward
+EDGE_MIX_RAG = 1.5          # the ragged edge of the holes and flakes (x the bite edge's own raggedness)
 EDGE_OLD = (0.75, 0.6)         # dark old rust at the arris: weight, the part of the rust band's depth it fades over
 RAIL_BAND = True
 RAIL_MAX_M = 0.07          # a column run of steel this tall or shorter is a rail
@@ -1043,6 +1051,21 @@ def edge_place(el, er, t, wid, mem, x0, XX, YY, salt, ppm):
     hr = np.clip(1.0 - rv * 0.7 * nh + 0.5 * rv * np.clip(nr, -2, 2), 0.15, 1.9)
     rl_w, rr_w = wl / kf * np.clip(rho * hl, 0, 1), wr / kf * np.clip(rho * hr, 0, 1)   # the rust keeps its own share
     lost = mem & (el > 0.02) & ((tr < wl) | (1.0 - tr < wr))
+    if EDGE_MIX[0] > 0 or EDGE_MIX[1] > 0:                    # round M answers: at heavy loss the middle strip of paint
+        ng = wd.hex_g(tile("chip"), XX * EDGE_MIX_K[0] + 5.3, YY * EDGE_MIX_K[1], 0.20, salt + 525, ppm_out=EDGE_MIX_PPM)
+        nf = wd.hex_g(tile("chip"), XX * EDGE_MIX_K[2] + 9.1, YY * EDGE_MIX_K[3], 0.20, salt + 526, ppm_out=EDGE_MIX_PPM)
+        rb = int(round(0.5 * ppm / EDGE_MIX_PPM))             # the tile level is in blocks at this density: rounded off,
+        if rb >= 1:                                           # then ragged at the texel like every other paint edge
+            ng, nf = _box_blur(_box_blur(ng, rb), rb), _box_blur(_box_blur(nf, rb), rb)
+            ng, nf = ng / max(float(ng.std()), 1e-6), nf / max(float(nf.std()), 1e-6)
+        rg = _rank_noise(XX, YY, salt + 3, ppm)
+        ng, nf = ng + EDGE_MIX_RAG * rg, nf + EDGE_MIX_RAG * rg
+        on = full > 0.02                                      # breaks into pieces and a few rare flakes stay at the edges
+        zg = wd.norm_ppf(np.clip(1.0 - EDGE_MIX[0] * full, 1e-4, 1 - 1e-4))
+        zf = wd.norm_ppf(np.clip(1.0 - EDGE_MIX[1] * full, 1e-4, 1 - 1e-4))
+        hole = mem & ~lost & on & (el > 0.02) & (ng > zg)
+        keep = lost & on & (nf - EDGE_MIX_TAPER * (np.minimum(tr, 1.0 - tr) / EDGE_MIX_ZONE) ** 2 > zf)   # fewer inward
+        lost = (lost | hole) & ~keep
     rust_ = lost & (er > 0.01) & ((tr < rl_w) | (1.0 - tr < rr_w))
     metal_ = lost & ~rust_
     q = np.minimum(tr / np.maximum(rl_w, 1e-3), (1.0 - tr) / np.maximum(rr_w, 1e-3))
