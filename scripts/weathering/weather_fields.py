@@ -4827,7 +4827,8 @@ class Builder:
         ov = self.cfg.get("override", {})
         k0 = float(self.match["film_k"]) if self.match else max(self.a["film_k"], 0.02)
         self.bias = [1.0] * 6
-        state = {"gs": 1.0, "ga": 1.0}
+        hold_a = self.cfg.get("accent_hold")              # round N p3: a years-vacant build keeps the marks' gain its
+        state = {"gs": 1.0, "ga": 1.0 if hold_a is None else float(hold_a)}   # preset solved (rule Y2: nothing fades)
 
         def cov(gs, ga, k):
             self.k = k
@@ -4896,7 +4897,9 @@ class Builder:
                 k = golden(fk, 0.4 * k0, 2.5 * k0, 6)
             else:
                 k = self.k if self.match else ov["film_k"]
-            if "streaks" not in ov and "stains" not in ov:
+            if hold_a is not None:
+                ga = float(hold_a)
+            elif "streaks" not in ov and "stains" not in ov:
                 def fa(g):
                     c = cov(gs, g, k)
                     if log is not None:

@@ -88,6 +88,8 @@ def main():
     ap.add_argument("--gains")
     ap.add_argument("--match", help="build dir of this preset's first seed: keep its film contrast, aim at its coverage (A5)")
     ap.add_argument("--vacant", type=float, help="years vacant on top of the preset (round L; decayed = derelict + 25)")
+    ap.add_argument("--accent-from", help="build dir of the preset at 0 years vacant: keep the gain it solved for streaks "
+                                          "and stains (round N p3, rule Y2: marks do not fade between the years)")
     a = ap.parse_args()
     age, up = rp.PRESETS[a.preset]
     cfg = {"preset": a.preset, "age": age, "upkeep": up, "seed": a.seed, "grime": 0.5, "exposure": 0.6,
@@ -95,6 +97,11 @@ def main():
     vac = a.vacant if a.vacant is not None else getattr(rp, "VACANT", {}).get(a.preset, 0.0)
     if vac:
         cfg["vacant"] = float(vac)
+    if a.accent_from:
+        import json
+        m = json.load(open(os.path.join(a.accent_from, "meta.json"), encoding="utf-8"))
+        cfg["accent_hold"] = float(m["gains"]["accent"])
+        cfg["accent_from"] = os.path.basename(os.path.normpath(a.accent_from))
     if a.match:
         import json
         m = json.load(open(os.path.join(a.match, "meta.json"), encoding="utf-8"))

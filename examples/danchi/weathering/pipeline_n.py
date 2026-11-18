@@ -28,8 +28,10 @@ def main():
     slots = os.path.join(HERE, "real", "%s_slots.txt" % tag)
     R = lambda k: "real/R%s_%s" % (tag, k)  # noqa: E731
     V = lambda v: "real/V%s_vacant_%s" % (tag, v)  # noqa: E731
-    pending = [{"out": R("decayed"), "args": ["decayed"]}]
-    pending += [{"out": V(v), "args": ["derelict", "--vacant", v]} for v in VAC]
+    der0 = json.load(open(os.path.join(HERE, "real", "%s_spec.json" % base), encoding="utf-8"))["presets"]["derelict"]
+    hold = ["--accent-from", der0]                    # the marks' gain Derelict solved, kept through the vacant years (Y2)
+    pending = [{"out": R("decayed"), "args": ["decayed"] + hold}]
+    pending += [{"out": V(v), "args": ["derelict", "--vacant", v] + hold} for v in VAC]
     lock = threading.Lock()
     active = []
     t0 = time.time()

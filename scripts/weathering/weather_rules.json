@@ -1189,6 +1189,15 @@
    "binding": true
   },
   {
+   "id": "Y2",
+   "family": "controls",
+   "title": "Nothing gets cleaner with the vacant years",
+   "measure": "between the years-vacant steps, per plane, on wall that is painted and unflaked at both steps: of the darkest 15 % at the earlier step, the share whose darkening D is lower by more than 0.05 at the later step; and the streak and stain layers' mean opacity on that wall",
+   "pass": "the share of dark wall that lightens <= 5 % on every plane at every step; the streak and stain layers' mean opacity >= 0.95 x the earlier step's. Paint that flakes between the steps is left out: its dirt goes with it",
+   "origin": "U (round N's page: 'some areas actually get cleaner and some dark spots disappear'; 'Fix the disappearing/lightening dark spots'); C (the 5 % and the 0.05: between the steps the user passed, 1.2-2.6 %, and the step they flagged, 9-22 %)",
+   "binding": true
+  },
+  {
    "id": "Y3",
    "family": "presets",
    "title": "Decayed: the surface decays, the concrete mostly holds",
@@ -1944,7 +1953,7 @@
   {
    "rule": "F3 F5 G5 G7 (dirt clauses)",
    "change": "the floors are on the deposit ratio k = ln(1 - D_zone) / ln(1 - D_wall); the ceilings stay on the plain ratio of D",
-   "why": "U (round M's page, the next round: 'Decayed and years vacant ... Your plan sounds good'; round K: 'Good idea on the control. And also on the Derelict + 25 years'). D is bounded by 1, so a ratio of D must fall as the wall itself fills: at wall D 0.5 no zone can read more than 2x and F5's 3x ceiling is out of reach. A deposit darkens as an optical density and contrast reads as a luminance ratio (docs/redesign/research/decayed-facade-evidence.md 1.3-1.5), so the zone is asked to hold k times the wall's optical density; k equals the plain ratio while D is small (Typical's north base 1.72x, k 1.82), which keeps every accepted build's result, and the 'do not overdo it' ceilings stay on the ratio as it reads. The first round-N builds (pipeline 104) showed the look had not lost the zones: the north top corners' plain ratio fell 1.79 / 1.73 / 1.68 / 1.47 at 0 / 5 / 10 / 25 years vacant while their L* step against the wall grew (-13.5 / -18.3 / -20.2 / -16.5) (roundN/ev1). Final builds (pipeline 105), north front, 0 / 5 / 10 / 25 years: base k 1.766 / 1.767 / 1.73 / 1.586; top band k 1.8 / 1.847 / 1.922 / 1.791; top corners k 2.21 / 2.363 / 2.427 / 2.068; seam crossings k 1.932 / 1.772 / 1.719 / 1.464; inside corners k 1.408 / 1.443 / 1.469 / 1.411; recess faces k 1.315 / 1.348 / 1.422 / 1.393. On a wall without the feature k reads about 1 (Kept's inside corners 1.02, recess faces 0.99), so the floors still separate."
+   "why": "U (round M's page, the next round: 'Decayed and years vacant ... Your plan sounds good'; round K: 'Good idea on the control. And also on the Derelict + 25 years'). D is bounded by 1, so a ratio of D must fall as the wall itself fills: at wall D 0.5 no zone can read more than 2x and F5's 3x ceiling is out of reach. A deposit darkens as an optical density and contrast reads as a luminance ratio (docs/redesign/research/decayed-facade-evidence.md 1.3-1.5), so the zone is asked to hold k times the wall's optical density; k equals the plain ratio while D is small (Typical's north base 1.72x, k 1.82), which keeps every accepted build's result, and the 'do not overdo it' ceilings stay on the ratio as it reads. The first round-N builds (pipeline 104) showed the look had not lost the zones: the north top corners' plain ratio fell 1.79 / 1.73 / 1.68 / 1.47 at 0 / 5 / 10 / 25 years vacant while their L* step against the wall grew (-13.5 / -18.3 / -20.2 / -16.5) (roundN/ev1). Final builds (pipeline 106), north front, 0 / 5 / 10 / 25 years: base k 1.766 / 1.765 / 1.73 / 1.586; top band k 1.8 / 1.815 / 1.911 / 1.791; top corners k 2.21 / 2.333 / 2.429 / 2.068; seam crossings k 1.932 / 1.739 / 1.703 / 1.464; inside corners k 1.408 / 1.429 / 1.472 / 1.411; recess faces k 1.315 / 1.342 / 1.432 / 1.393. On a wall without the feature k reads about 1 (Kept's inside corners 1.02, recess faces 0.99), so the floors still separate."
   },
   {
    "rule": "F5 G7 (growth clauses)",
@@ -1974,7 +1983,7 @@
   {
    "rule": "P3",
    "change": "concrete open for years: type b's L* floor goes from 55 to 41 over 25 years vacant, and its C* may reach the paint's own (+ 1)",
-   "why": "round N lets a flake collect the wall's dirt, growth and rust with the years it has been open (see P3 (generator)); bare stone darkens to 0.75-0.80 of its lightness over the long term in clean air (docs/redesign/research/decayed-facade-evidence.md 1.2), 55 x 0.75 = 41. An old flake carries the same deposits as the paint, so it is asked to be no more colourful than the paint 3-8 mm round it. Type b at 0 / 5 / 10 / 25 years: L* 57.6 / 52.5 / 50.2 / 47.4, C* 2.64 / 4.32 / 4.97 / 6.25 against the paint ring's - / 4.44 / 5.51 / 6.95."
+   "why": "round N lets a flake collect the wall's dirt, growth and rust with the years it has been open (see P3 (generator)); bare stone darkens to 0.75-0.80 of its lightness over the long term in clean air (docs/redesign/research/decayed-facade-evidence.md 1.2), 55 x 0.75 = 41. An old flake carries the same deposits as the paint, so it is asked to be no more colourful than the paint 3-8 mm round it. Type b at 0 / 5 / 10 / 25 years: L* 57.6 / 52.2 / 50.2 / 47.4, C* 2.64 / 4.35 / 4.96 / 6.25 against the paint ring's - / 4.48 / 5.5 / 6.95."
   },
   {
    "rule": "N6",
@@ -1989,12 +1998,12 @@
   {
    "rule": "T3",
    "change": "the percentiles run over painted cells; flaked cells keep their mean; 6 cm blocks within 0.90-1.10",
-   "why": "a 2 cm cell on a flake's edge reads 0.86-1.28 of the coarse map at Derelict (7.8 % of the north window's cells) and 0.85-1.24 at 25 years vacant, where such cells are 40 % of the window: the fine stage draws a crisp outline where the coarse map holds a mix, which is what the texture stage is for. Painted cells read 0.926-1.107 and 6 cm blocks 0.945-1.081 on that window; the flaked cells' mean 1.017 (roundN/art/sp_*.log). The twelve round-M builds were re-checked in this form and pass (real/104_retex_T3.log). Final builds, south open window, painted cells at 5 / 10 / 25 years: 0.910-1.100 / 0.913-1.102 / 0.930-1.089."
+   "why": "a 2 cm cell on a flake's edge reads 0.86-1.28 of the coarse map at Derelict (7.8 % of the north window's cells) and 0.85-1.24 at 25 years vacant, where such cells are 40 % of the window: the fine stage draws a crisp outline where the coarse map holds a mix, which is what the texture stage is for. Painted cells read 0.926-1.107 and 6 cm blocks 0.945-1.081 on that window; the flaked cells' mean 1.017 (roundN/art/sp_*.log). The twelve round-M builds were re-checked in this form and pass (real/104_retex_T3.log). Final builds, south open window, painted cells at 5 / 10 / 25 years: 0.917-1.095 / 0.925-1.091 / 0.930-1.089."
   },
   {
    "rule": "T3 (flaked cells)",
    "change": "the flaked cells' amount is their summed luminance, fine over coarse (it was the mean of the cells' ratios)",
-   "why": "the mean of ratios rises when a dark flake and the light paint beside it trade luminance across the fine edge, with no amount moved: a cell of Y 0.23 that gains 0.02 reads +8.7 %, the Y 0.40 cell that loses it -5 %. As flakes age and grow over they darken, and the reading rose with them: north window, flaked cells 1.011 at Derelict, 1.022 / 1.022 / 1.017 in pipeline 104, 1.027 / 1.031 / 1.022 with this round's darker flakes (10 years: over 1.03), while their summed luminance at 10 years is 1.010 (fully flaked cells Y 0.231 -> 0.250, the cells beside them 0.401 -> 0.392; roundN/p2/lead/t3diag.py). The fifteen builds were re-checked in this form (real/105_retex_T3s_*.log). Final builds, north window, 5 / 10 / 25 years: 1.0081 / 1.0104 / 1.0051."
+   "why": "the mean of ratios rises when a dark flake and the light paint beside it trade luminance across the fine edge, with no amount moved: a cell of Y 0.23 that gains 0.02 reads +8.7 %, the Y 0.40 cell that loses it -5 %. As flakes age and grow over they darken, and the reading rose with them: north window, flaked cells 1.011 at Derelict, 1.022 / 1.022 / 1.017 in pipeline 104, 1.027 / 1.031 / 1.022 with this round's darker flakes (10 years: over 1.03), while their summed luminance at 10 years is 1.010 (fully flaked cells Y 0.231 -> 0.250, the cells beside them 0.401 -> 0.392; roundN/p2/lead/t3diag.py). The fifteen builds were re-checked in this form (real/105_retex_T3s_*.log). Final builds, north window, 5 / 10 / 25 years: 1.0082 / 1.0106 / 1.0051."
   },
   {
    "rule": "years-vacant entries (P1 P2 P3 R7 R12 F5)",
@@ -2014,12 +2023,12 @@
   {
    "rule": "clocks (generator)",
    "change": "past the soiling clock's last anchor the dirt terms rise toward a ceiling on a bounded exponential (20 years) and growth follows the years; the streak extent added while vacant goes to the vertical lines; the north top corners wet wider",
-   "why": "round L's Decayed was Derelict + 7 years of dirt and growth with 25 years of paint loss and rust: the tables stopped at E 27.1. Bounded-exponential soiling and its clean-air time constant: docs/redesign/research/decayed-facade-evidence.md 1.1-1.2. H6 (streaks gather on vertical lines) had fallen to 0.36 because the added streaks landed on the open wall; final builds {'in_lines': 0.496, 'px': 228848} / {'in_lines': 0.482, 'px': 350099} / {'in_lines': 0.492, 'px': 426470} / {'in_lines': 0.543, 'px': 343113}. Zero years vacant is bit-identical (roundN/clocks/NOTES.txt)."
+   "why": "round L's Decayed was Derelict + 7 years of dirt and growth with 25 years of paint loss and rust: the tables stopped at E 27.1. Bounded-exponential soiling and its clean-air time constant: docs/redesign/research/decayed-facade-evidence.md 1.1-1.2. H6 (streaks gather on vertical lines) had fallen to 0.36 because the added streaks landed on the open wall; final builds {'in_lines': 0.496, 'px': 228848} / {'in_lines': 0.509, 'px': 271493} / {'in_lines': 0.532, 'px': 311600} / {'in_lines': 0.543, 'px': 343113}. Zero years vacant is bit-identical (roundN/clocks/NOTES.txt)."
   },
   {
    "rule": "P3 (generator)",
    "change": "a flake re-weathers with the years it has been open: dirt in the concrete's texture, growth, rust that soaks in brown; one colour function for the 50 px/m and the fine stage; the older coat soils faster than concrete",
-   "why": "round L's flakes stayed fresh for 25 years (flat light grey) and rust ran pink over them; the measures that read dirt or growth on flaked wall (G5, F5, G7, M2, R6) fell with the flaked share. Each flake's exposure is the vacant years since it opened (roundN/flakes/NOTES.txt, roundN/looks/NOTES.txt, roundN/p2/f/NOTES.txt). The exposed older coat darkens on a 5-year clock (a craft value). Type a against the paint round it at 5 / 10 / 25 years: 8.4 / 5.9 / 6.6 L* lighter (band 2-10)."
+   "why": "round L's flakes stayed fresh for 25 years (flat light grey) and rust ran pink over them; the measures that read dirt or growth on flaked wall (G5, F5, G7, M2, R6) fell with the flaked share. Each flake's exposure is the vacant years since it opened (roundN/flakes/NOTES.txt, roundN/looks/NOTES.txt, roundN/p2/f/NOTES.txt). The exposed older coat darkens on a 5-year clock (a craft value). Type a against the paint round it at 5 / 10 / 25 years: 8.4 / 5.8 / 6.6 L* lighter (band 2-10)."
   },
   {
    "rule": "T3 (generator)",
@@ -2029,12 +2038,22 @@
   {
    "rule": "G7 M1 (generator)",
    "change": "while vacant, growth collects at the feet of inside corners and at recess bottoms, each foot starting in its own time; light growth keeps a dull yellow-olive tint",
-   "why": "pipeline 104: the north corner and recess bottoms' cover 0.74 against the open wall's 0.57 at 25 years (-ln ratio 1.59, floor 2); light growth's b* per 0.1 D fell 3.05 / 2.84 / 2.51 / 2.40 (floor 2.5). Final builds: bottoms 3.52 / 3.5 / 3.55 / 2.75; M1 3.05 / 2.92 / 2.71 / 2.75 (roundN/p2/g/NOTES.txt). Craft values: the feet fill on an 8-year clock, x 0.45-2.2 from foot to foot (one clock on every storey drew the same wedge ten times: the lead's review), and the dry film's colour stage has a ceiling."
+   "why": "pipeline 104: the north corner and recess bottoms' cover 0.74 against the open wall's 0.57 at 25 years (-ln ratio 1.59, floor 2); light growth's b* per 0.1 D fell 3.05 / 2.84 / 2.51 / 2.40 (floor 2.5). Final builds: bottoms 3.52 / 3.5 / 3.55 / 2.75; M1 3.05 / 2.93 / 2.69 / 2.75 (roundN/p2/g/NOTES.txt). Craft values: the feet fill on an 8-year clock, x 0.45-2.2 from foot to foot (one clock on every storey drew the same wedge ten times: the lead's review), and the dry film's colour stage has a ceiling."
+  },
+  {
+   "rule": "Y2",
+   "change": "new: between the years-vacant steps nothing that stays painted gets cleaner",
+   "why": "the user, on round N's first page (pipeline 105): between 10 years and Decayed 'some areas actually get cleaner and some dark spots disappear'. Y1 compares totals (flaked share, rust, tone, growth cover), which all rose; no rule compared the steps place by place. On wall painted at both steps, the share of the darkest 15 % that lightened by more than 0.05 was 1.2-1.7 % (0 to 5 years), 1.9-2.6 % (5 to 10) and 9.1 / 22.4 / 10.2 % on the gable / south / north (10 to 25); the streak layer's mean fell 0.020 -> 0.008 on the south front. Final builds, the worst plane at each step: 2.0 % / 3.0 % / 4.0 %."
+  },
+  {
+   "rule": "Y2 (generator)",
+   "change": "a years-vacant build keeps the gain its preset solved for streaks and stains; only the tone and the film's contrast are solved again",
+   "why": "each build solved that gain on its own against its coverage bands: Derelict 0.47, 5 years 1.03, 10 years 1.53, Decayed 0.47 (pipeline 105), so streaks and stains were three times stronger at 10 years than at Derelict or Decayed, and the growth that seeds on them weakened with them. With the gain held their amounts follow their own clocks. Final builds' gain: 0.47 / 0.47 / 0.47 / 0.47. What is left under the rule's 5 % is growth: a colony's place depends on the wetness map, which shifts a little as streaks and stains grow, so a few colonies move between steps (roundN/p3)."
   },
   {
    "rule": "E1",
    "change": "bay to bay, the unit bays beside a stair core are compared about their own mean: the offset between them and the other unit bays is taken out before neighbours are correlated",
-   "why": "those bays hold the inside corner that G7 asks to be dirtier and, from round N, greener than the open wall, and E1 asked them to match their neighbours: as the corners filled, the offset grew (local dirt +0.022 at Worn, +0.028 at Derelict, +0.040 at pipeline 104's Decayed, +0.09 with the corner feet's growth) and the north front's bay-to-bay correlation fell 0.32 / 0.30 / 0.24 and then to 0.05 with G7's growth clause met (roundN/p2/lead: with the corner feet's growth off it reads 0.25). With the offset out the same nine pairs read 0.60 / 0.53 / 0.36 (north) and stay 0.45-0.65 on the south front, Kept to Derelict; a bay that differs from its neighbours storey by storey still lowers it. Final builds: north 0.531 / 0.428 / 0.416 / 0.338."
+   "why": "those bays hold the inside corner that G7 asks to be dirtier and, from round N, greener than the open wall, and E1 asked them to match their neighbours: as the corners filled, the offset grew (local dirt +0.022 at Worn, +0.028 at Derelict, +0.040 at pipeline 104's Decayed, +0.09 with the corner feet's growth) and the north front's bay-to-bay correlation fell 0.32 / 0.30 / 0.24 and then to 0.05 with G7's growth clause met (roundN/p2/lead: with the corner feet's growth off it reads 0.25). With the offset out the same nine pairs read 0.60 / 0.53 / 0.36 (north) and stay 0.45-0.65 on the south front, Kept to Derelict; a bay that differs from its neighbours storey by storey still lowers it. Final builds: north 0.531 / 0.411 / 0.395 / 0.338."
   },
   {
    "rule": "A2 D1 (cell sample)",

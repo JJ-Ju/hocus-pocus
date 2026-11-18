@@ -66,11 +66,18 @@ for fast iteration.
 
 ## Accepted builds, round N
 
-Rulebook 1.11 (round N), 100 rules. Round N adds Decayed (Derelict left vacant for 25 years) and the years-vacant control
+Rulebook 1.11 (round N), 101 rules. Round N adds Decayed (Derelict left vacant for 25 years) and the years-vacant control
 between them (Derelict + 5, + 10). Everything new acts only on vacant years: New to Derelict and the rust control are
 round M's builds (pipeline 103), bit-identical at zero years, re-checked under the changed rule measures and not rebuilt.
-Accepted in pipeline 105, each through the gate (85 single-building rules) and the texture checks: Derelict + 5,
-Derelict + 10, Decayed; the years-vacant series (Y1) over 0 / 5 / 10 / 25 years is accepted.
+Accepted in pipeline 106, each through the gate (85 single-building rules) and the texture checks: Derelict + 5,
+Derelict + 10, Decayed; the years-vacant series (Y1, Y2) over 0 / 5 / 10 / 25 years is accepted.
+
+After the first review page (pipeline 105) the user found dark areas, streaks and growth fading between 10 years and
+Decayed. Each build had solved its own gain for streaks and stains (0.47 / 1.03 / 1.53 / 0.47), so marks were three
+times stronger at 10 years than at Decayed. A years-vacant build now keeps the gain its preset solved
+(`run_real.py --accent-from <the preset's build>`, which `pipeline_n.py` passes), and rule Y2 compares the steps place
+by place: on wall painted at both steps, at most 5 % of the darkest 15 % may lighten by more than 0.05, and the streak
+and stain layers may not weaken. What is left under that limit is growth: a few colonies change place between steps.
 
 The generator: dirt rises toward a ceiling over decades and growth follows the years; flakes re-weather by the years
 they have been open (dirt in the concrete's texture, growth, rust that soaks in; the older coat on a 5-year clock);
@@ -86,12 +93,13 @@ a stair core about their own mean; T3 split into painted cells, flaked cells (su
 
 | | Derelict | + 5 | + 10 | Decayed (+ 25) |
 |---|---|---|---|---|
-| D1, 4 m cells, south / north | 0.31 / 0.33 | 0.31 / 0.33 | 0.32 / 0.31 | 0.33 / 0.31 |
-| E1 bay to bay, north | 0.53 | 0.43 | 0.42 | 0.34 |
-| G7 growth at corner feet, north (-ln ratio) | 3.5 | 3.5 | 3.6 | 2.8 |
+| D1, 4 m cells, south / north | 0.31 / 0.33 | 0.31 / 0.33 | 0.32 / 0.32 | 0.33 / 0.31 |
+| E1 bay to bay, north | 0.53 | 0.41 | 0.40 | 0.34 |
+| G7 growth at corner feet, north (-ln ratio) | 3.5 | 3.5 | 3.5 | 2.8 |
 | F5 growth at top corners, north (-ln ratio) | 2.6 | 3.3 | 3.1 | 2.2 |
-| M1 light growth, b* per 0.1 D | 3.05 | 2.92 | 2.71 | 2.75 |
-| N5 drip edges, b* | 3.07 | 3.20 | 3.25 | 3.21 |
+| M1 light growth, b* per 0.1 D | 3.05 | 2.93 | 2.69 | 2.75 |
+| N5 drip edges, b* | 3.07 | 3.21 | 3.25 | 3.21 |
+| Y2 dark wall that lightens by the next step, worst plane | - | 2.0 % | 3.0 % | 4.0 % |
 
 Known weak points: young growth is soft patches without crusts or rims; the north foot's dark spires go soft with the
 vacant years; the structure (cracks, spalls, railings, glass) is still Derelict's. Research:

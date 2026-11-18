@@ -1296,7 +1296,7 @@ def main():
         elif kind == "seeds":
             out = [gh.series_seeds(runs, local_vals, exposed_vals)]
         elif kind == "vacant":                       # round L: the years-vacant control (Y1)
-            out = [gl.series_vacant(runs)]
+            out = [gl.series_vacant(runs), gl.series_fade(runs)]   # round N p3: Y2, nothing gets cleaner
         elif kind.startswith("sweep:"):
             layer = kind.split(":", 1)[1]
             out = series_sweep(layer, runs)

@@ -244,6 +244,50 @@ def _stats(cfg, planes):
             "failed": float(r12.get("failed", 0.0) or 0.0), "vacant": float(cfg.get("vacant", 0) or 0)}
 
 
+Y2C = {"dark_q": 85.0, "drop": 0.05, "share": 0.05, "flake_a": 0.02, "layers": ("L_streaks", "L_stains"),
+       "keep": 0.95, "min_mean": 0.002}
+
+
+def series_fade(runs):
+    """Y2: nothing gets cleaner with the vacant years. Between steps, per plane, on wall that is painted and unflaked in
+    both: of the darkest 15 % at the earlier step, the share whose darkening D is lower by more than 0.05 at the later
+    step is at most 5 %; and the streak and stain layers' mean opacity there does not fall (>= 0.95 x). Paint that
+    flakes between the steps is left out: its dirt goes with it."""
+    out, bad = [], []
+    for i in range(len(runs) - 1):
+        (ca, pa_), (cb, pb_) = runs[i], runs[i + 1]
+        step = {"from": float(ca.get("vacant", 0) or 0), "to": float(cb.get("vacant", 0) or 0), "planes": {}}
+        ok = True
+        for n in pa_:
+            a, b = pa_[n], pb_.get(n)
+            if b is None or "D" not in a or "D" not in b or not a.get("exposed", True):
+                continue
+            keep = np.isin(a["cls"], PAINTED) & np.isfinite(a["D"]) & np.isfinite(b["D"])
+            for p in (a, b):
+                if "peel_a" in p:
+                    keep &= np.nan_to_num(p["peel_a"].astype(np.float32)) <= Y2C["flake_a"]
+            if keep.sum() < 1000:
+                continue
+            Da, Db = a["D"].astype(np.float32), b["D"].astype(np.float32)
+            dark = keep & (Da >= np.percentile(Da[keep], Y2C["dark_q"]))
+            fade = float((Db[dark] < Da[dark] - Y2C["drop"]).mean())
+            v = {"dark_fading": round(fade, 4), "kept_wall": round(float(keep.mean()), 3)}
+            good = fade <= Y2C["share"]
+            for k in Y2C["layers"]:
+                if k in a and k in b:
+                    ma = float(np.nan_to_num(a[k].astype(np.float32))[keep].mean())
+                    mb = float(np.nan_to_num(b[k].astype(np.float32))[keep].mean())
+                    v[k[2:]] = [round(ma, 4), round(mb, 4)]
+                    if ma >= Y2C["min_mean"]:
+                        good &= mb >= Y2C["keep"] * ma
+            ok &= bool(good)
+            step["planes"][n] = v
+        out.append(step)
+        if not ok:
+            bad.append(i)
+    return res("Y2", not bad, {"steps": out, "bad_steps": bad})
+
+
 def series_vacant(runs):
     """Y1: the years-vacant control moves the age layers together: between steps (Derelict + 0 / 5 / 10 / 25 years), the
     flaked share x1.2 or +2 points, the railing's rust x1.2 or +5 points, the uprights' failed length F by
