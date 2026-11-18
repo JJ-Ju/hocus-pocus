@@ -10,6 +10,7 @@ PAINTED = (1, 2)
 # steel over the rust, the paint left on the uprights
 R12C = {"a": (0.25, 0.5, 0.61, 0.75, 1.0, 1.25), "failed_min": (0.0, 0.25, 0.75, 0.85, 0.92, 0.97),
         "failed_max_typical": 0.10, "typical_a": 0.25, "lead": 1.3, "lead_hi": 1.1, "lead_to": 1.0,
+        "areas_by_rust": (0.614, 1.25),          # round N: Derelict's and Decayed's rust amounts (the vacant steps between)
         "areas": {"derelict": {"paint": (0.35, 0.60), "exposed": (0.15, 0.35), "rust": (0.20, 0.40)},
                   "decayed": {"paint": (0.0, 0.25), "exposed": (0.25, 0.50), "rust": (0.35, 0.65)}},
         "min_px": 500, "from": 0.2}   # L3: research roundL A B1.4 (failed length), B4.2 and B4.4 (areas)
@@ -78,7 +79,11 @@ def rule_R12(cfg, planes, R):
     if Rr > 0.005:
         ok = ok and lead >= lead_need
     swept = "rust" in (cfg.get("override") or {})
-    bands = R12C["areas"].get(_preset(cfg)) if not swept else None
+    bands = None
+    if not swept:                                    # round N: a years-vacant entry between Derelict's and Decayed's
+        import gate_j as gj_                         # bands, by its rust amount
+        ar_ = R12C["areas_by_rust"]
+        bands = gj_.vac_row(R12C["areas"], cfg, w=(a - ar_[0]) / (ar_[1] - ar_[0]))
     if bands is not None:
         for k_, (lo, hi) in bands.items():
             ok = ok and lo - 1e-9 <= areas[k_] <= hi + 1e-9
@@ -210,7 +215,10 @@ def rule_Y3(cfg, planes, R):
 RULES = [rule_R12, rule_A7, rule_F6, rule_Y3]
 
 
-Y1C = {"peel": (1.2, 0.02), "rust": (1.2, 0.05), "failed": (1.05, 0.03), "tone_drop": 0.005, "growth_drop": 0.01}
+Y1C = {"peel": (1.2, 0.02), "rust": (1.2, 0.05), "failed": (1.05, 0.03), "tone_drop": 0.005, "growth_drop": 0.01,
+       # round N: shares near 1 are compared as -ln(1 - share) (what is left halves); tone and growth must rise while
+       # they are below their ceilings (round L's builds held both still from 7 years vacant and passed)
+       "failed_hz": 1.05, "tone_rise": 0.01, "tone_ceiling": 0.45, "growth_hz": 1.05, "growth_ceiling": 0.80}
 
 
 def _stats(cfg, planes):
@@ -238,16 +246,25 @@ def _stats(cfg, planes):
 
 def series_vacant(runs):
     """Y1: the years-vacant control moves the age layers together: between steps (Derelict + 0 / 5 / 10 / 25 years), the
-    flaked share x1.2 or +2 points, the railing's rust x1.2 or +5 points, the uprights' failed length x1.05 or +3
-    points (until 95 %), the tone and the growth cover never fall (by more than 0.005 and 0.01)."""
+    flaked share x1.2 or +2 points, the railing's rust x1.2 or +5 points, the uprights' failed length F by
+    -ln(1 - F) x1.05 or more, the tone up by 0.01 or more while under 0.45 (never down by more than 0.005 above it), the
+    growth cover c by -ln(1 - c) x1.05 or more while under 0.80 (never down by more than 0.01 above it)."""
     st = [_stats(c, p) for c, p in runs]
     bad = []
     for i in range(len(st) - 1):
         a, b = st[i], st[i + 1]
         ok = (b["flaked"] >= a["flaked"] * Y1C["peel"][0] or b["flaked"] >= a["flaked"] + Y1C["peel"][1])
         ok &= (b["rust"] >= a["rust"] * Y1C["rust"][0] or b["rust"] >= a["rust"] + Y1C["rust"][1])
-        ok &= (a["failed"] >= 0.95 or b["failed"] >= a["failed"] * Y1C["failed"][0] or b["failed"] >= a["failed"] + Y1C["failed"][1])
-        ok &= b["tone"] >= a["tone"] - Y1C["tone_drop"] and b["growth"] >= a["growth"] - Y1C["growth_drop"]
+        hz = lambda v: -np.log(max(1.0 - min(float(v), 0.9999), 1e-4))  # noqa: E731
+        ok &= hz(b["failed"]) >= hz(a["failed"]) * Y1C["failed_hz"]
+        if a["tone"] < Y1C["tone_ceiling"]:
+            ok &= b["tone"] >= a["tone"] + Y1C["tone_rise"]
+        else:
+            ok &= b["tone"] >= a["tone"] - Y1C["tone_drop"]
+        if a["growth"] < Y1C["growth_ceiling"]:
+            ok &= hz(b["growth"]) >= hz(a["growth"]) * Y1C["growth_hz"]
+        else:
+            ok &= b["growth"] >= a["growth"] - Y1C["growth_drop"]
         if not ok:
             bad.append(i)
     return res("Y1", not bad, {"steps": [{k: round(v, 4) for k, v in s_.items()} for s_ in st], "bad_steps": bad})

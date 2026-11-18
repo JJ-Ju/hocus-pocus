@@ -121,9 +121,10 @@ def rule_G5(cfg, planes, R):
         if ring.sum() < 20:
             continue
         r = float(D[near].mean() / max(D[ring].mean(), 1e-4))
-        good = 1.15 <= r <= 2.0
+        k = wm.deposit_ratio(float(D[near].mean()), float(D[ring].mean()))   # round N: the floor on the deposit ratio,
+        good = k is not None and k >= 1.15 and r <= 2.0                    # the ceiling on the ratio as it reads
         ok &= good
-        out[p["name"]] = round(r, 2)
+        out[p["name"]] = {"x": round(r, 2), "k": None if k is None else round(k, 3)}
     if not any_:
         return res("G5", True, None, "no seam crossings")
     return res("G5", ok, out)

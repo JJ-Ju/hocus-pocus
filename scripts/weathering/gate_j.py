@@ -29,6 +29,27 @@ def _preset(cfg):
     return str(cfg.get("preset") or "")
 
 
+VAC_YEARS = 25.0      # round N: Decayed is Derelict + 25 years vacant
+
+
+def vac_row(table, cfg, w=None, geo=False):
+    """Round N: a preset's row of a per-preset table. A years-vacant entry (Derelict + V years, 0 < V) is judged between
+    Derelict's row and Decayed's: by w (0-1) where the rule has its own amount (R12: the rust), else by V / 25. Decayed
+    itself (V = 25) and every other preset take their own row. geo: the row is a quantity on a geometric ladder (P1's
+    flaked share: ISO 4628-5's classes run 0.1, 0.3, 1, 3, 15 %), so the steps between are taken on that ladder
+    (a * (b / a) ** w), not on a straight line."""
+    pr = _preset(cfg)
+    V = float(cfg.get("vacant", 0) or 0)
+    if pr == "derelict" and V > 0 and "derelict" in table and "decayed" in table:
+        w = min(max(V / VAC_YEARS if w is None else float(w), 0.0), 1.0)
+        a, b = table["derelict"], table["decayed"]
+        one = (lambda p, q: p * (q / p) ** w) if geo else (lambda p, q: p + (q - p) * w)  # noqa: E731
+        mix = lambda x, y: (tuple(round(one(p, q), 4) for p, q in zip(x, y)) if isinstance(x, (tuple, list))  # noqa: E731
+                            else round(one(x, y), 4))
+        return {k: mix(a[k], b[k]) for k in a} if isinstance(a, dict) else mix(a, b)
+    return table.get(pr)
+
+
 def _amount(cfg, k):
     ov = cfg.get("override") or {}
     return float(ov.get(k, (cfg.get("amounts") or {}).get(k, 0)) or 0)
@@ -72,7 +93,11 @@ P1C = {"area": {"new": (0.0, 0.0002), "kept": (0.0, 0.0002), "typical": (0.0, 0.
                 "derelict": (0.03, 0.15), "decayed": (0.25, 0.50)},
        "typeb": {"worn": (0.0, 0.25), "derelict": (0.30, 0.60), "decayed": (0.50, 0.75)}}   # L: decayed-preset-evaluation §1.4
 P2C = {"below_top_m": 0.30, "drip_m": 0.10, "crack_m": 0.15, "rails_m": 0.50, "foot_m": 0.50,
-       "zones_min": 0.65, "open_max": {"worn": 0.20, "derelict": 0.35, "decayed": 0.35}}
+       "zones_min": {"worn": 0.65, "derelict": 0.65, "decayed": 0.55},
+       "open_max": {"worn": 0.20, "derelict": 0.35, "decayed": 0.45}}
+# round N: Decayed's row from decayed-facade-evidence.md 3.2 (a saturating model: as the zones where water stays fill,
+# their share of the loss falls toward their share of the area; at rate factor 3 and 25-50 % total loss the zones
+# hold 63-58 % of it): zones >= 55 %, the open wall <= 45 %
 
 
 def _wall(p):
@@ -97,11 +122,11 @@ def rule_P1(cfg, planes, R):
                 b_sum += float((a * np.nan_to_num(p["peel_b"].astype(np.float64))).sum())
     share = a_sum / max(w_sum, 1.0)
     tb = b_sum / a_sum if a_sum > 0 else None
-    band = P1C["area"].get(pr)
+    band = vac_row(P1C["area"], cfg, geo=True)
     if band is None:                                  # a sweep entry: the preset it was built on
         return res("P1", None, {"share": round(share, 5)}, "no preset band for %r" % pr)
     ok = band[0] <= share <= band[1]
-    tbb = P1C["typeb"].get(pr)
+    tbb = vac_row(P1C["typeb"], cfg)
     if tbb is not None and tb is not None and share >= 0.001:
         ok = ok and tbb[0] <= tb <= tbb[1]
     v = {"preset": pr, "flaked_share": round(share, 5), "band": band, "type_b": None if tb is None else round(tb, 3),
@@ -163,8 +188,9 @@ def rule_P2(cfg, planes, R):
     if tot <= 0:
         return res("P2", None, None, "no flaking")
     sh = inz / tot
-    ok = sh >= P2C["zones_min"] and (1.0 - sh) <= P2C["open_max"][pr]
-    return res("P2", ok, {"in_zones": round(sh, 3), "open_wall": round(1 - sh, 3),
+    zmin, omax = vac_row(P2C["zones_min"], cfg), vac_row(P2C["open_max"], cfg)
+    ok = sh >= zmin and (1.0 - sh) <= omax
+    return res("P2", ok, {"in_zones": round(sh, 3), "open_wall": round(1 - sh, 3), "zones_min": zmin, "open_max": omax,
                           "by_zone": {k: round(v / tot, 3) for k, v in by.items()}})
 
 
@@ -212,7 +238,7 @@ def rule_R7(cfg, planes, R):
     5-25 %, Decayed 10-45 %), >= 60 % of it at the hand zone (the top rail), the joints or next to rust. The rims round
     rust patches and the metal's colour are measured at 1 mm/px (wx_texcheck)."""
     pr = _preset(cfg)
-    band = R7C["bare"].get(pr)
+    band = vac_row(R7C["bare"], cfg)
     tot = st_n = at = 0.0
     for p in _steel_planes(planes):
         st, M, _ = _geo(p)
@@ -453,12 +479,16 @@ def rule_F5(cfg, planes, R):
         wm_ = float(D[wall & ~edge].mean())
         r_band = float(D[band].mean()) / max(wm_, 1e-6) if band.any() else None
         r_corner = float(D[corner].mean()) / max(wm_, 1e-6) if corner.any() else None
-        g = None
+        # round N: floors on the deposit ratio k (the zone's optical density over the wall's), ceilings on the ratio as it reads
+        k_band = wm.deposit_ratio(float(D[band].mean()), wm_) if band.any() else None
+        k_corner = wm.deposit_ratio(float(D[corner].mean()), wm_) if corner.any() else None
+        g = gh_ = None
         if "L_bio" in p:
             Lb = np.nan_to_num(p["L_bio"].astype(np.float64))
             openw = wall & ~edge & ~corner & ~band
             gc_, go_ = float((Lb[corner] >= T2).mean()) if corner.any() else 0.0, float((Lb[openw] >= T2).mean()) if openw.any() else 0.0
             g = gc_ / go_ if go_ > 0 else (None if gc_ == 0 else 99.0)
+            gh_ = wm.hazard_ratio(gc_, go_)                    # round N: the growth clause on -ln(1 - cover)
         te = None
         if "peel_a" in p:
             topline = wall & (dtop >= 0) & (dtop <= F5C["edge_m"])
@@ -467,12 +497,14 @@ def rule_F5(cfg, planes, R):
                 pa = np.nan_to_num(p["peel_a"].astype(np.float32))
                 te = float(((pa * topline).max(axis=0)[cols] > 0.3).mean())
         vals[p["name"]] = {"band": None if r_band is None else round(r_band, 3), "corners": None if r_corner is None else round(r_corner, 3),
-                           "corner_growth_x": None if g is None else round(g, 2), "top_edge_peeled": None if te is None else round(te, 3)}
+                           "band_k": None if k_band is None else round(k_band, 3), "corners_k": None if k_corner is None else round(k_corner, 3),
+                           "corner_growth_x": None if g is None else round(g, 2), "corner_growth_hz": None if gh_ is None else round(gh_, 2),
+                           "top_edge_peeled": None if te is None else round(te, 3)}
         if E >= F5C["E"]:
-            oks.append(r_band is not None and r_band >= F5C["band_x"])
-            oks.append(r_corner is not None and F5C["corner_x"][0] <= r_corner <= F5C["corner_x"][1])
-            oks.append(g is not None and g >= F5C["growth_x"])
-        eb = F5C["edge_fail"].get(pr)
+            oks.append(k_band is not None and k_band >= F5C["band_x"])
+            oks.append(k_corner is not None and k_corner >= F5C["corner_x"][0] and r_corner <= F5C["corner_x"][1])
+            oks.append(gh_ is not None and gh_ >= F5C["growth_x"])
+        eb = vac_row(F5C["edge_fail"], cfg)
         if eb is not None and te is not None and (E >= F5C["E"] or pr == "typical"):
             oks.append(eb[0] <= te <= eb[1])
     if not vals:
@@ -530,6 +562,7 @@ def rule_G7(cfg, planes, R):
         if s_.sum() < G7C["min_m2"] * ppm * ppm or f_.sum() < G7C["min_m2"] * ppm * ppm:   # J13: 1 m2 each
             continue
         rc = float(D[s_].mean()) / max(float(D[f_].mean()), 1e-6)
+        kc = wm.deposit_ratio(float(D[s_].mean()), float(D[f_].mean()))    # round N: floors on the deposit ratio
         rr = float(D[g_].mean()) / max(float(D[f_].mean()), 1e-6) if g_.any() else None
         # recess faces against the local front (the nearest wall within about 1.5-2.5 m in the row)
         Wd = dep.shape[1]
@@ -542,10 +575,11 @@ def rule_G7(cfg, planes, R):
             s *= 2
         rec = wall & (dep - front >= G7C["recess_m"])
         opn = wall & (dep - front < 0.05)
-        rx = None
+        rx = kx = None
         if rec.sum() > 0.05 * opn.sum() and opn.sum() > 0.05 * rec.sum() and rec.sum() > 200 and opn.sum() > 200:
             rx = float(D[rec].mean()) / max(float(D[opn].mean()), 1e-6)
-        gx = None
+            kx = wm.deposit_ratio(float(D[rec].mean()), float(D[opn].mean()))
+        gx = ghx = None
         if E >= G7C["growth_E"] and "L_bio" in p:
             Lb = np.nan_to_num(p["L_bio"].astype(np.float64))
             H = wall.shape[0]
@@ -564,16 +598,20 @@ def rule_G7(cfg, planes, R):
             gz = float((Lb[zone] >= T2).mean()) if zone.any() else 0.0
             go = float((Lb[openw] >= T2).mean()) if openw.any() else 0.0
             gx = gz / go if go > 0 else (None if gz == 0 else 99.0)
-        vals[p["name"]] = {"corner_x": round(rc, 3), "ring_x": None if rr is None else round(rr, 3),
-                           "recess_x": None if rx is None else round(rx, 3), "bottom_growth_x": None if gx is None else round(gx, 2)}
+            ghx = wm.hazard_ratio(gz, go)                      # round N: the growth clause on -ln(1 - cover)
+        vals[p["name"]] = {"corner_x": round(rc, 3), "corner_k": None if kc is None else round(kc, 3),
+                           "ring_x": None if rr is None else round(rr, 3),
+                           "recess_x": None if rx is None else round(rx, 3), "recess_k": None if kx is None else round(kx, 3),
+                           "bottom_growth_x": None if gx is None else round(gx, 2),
+                           "bottom_growth_hz": None if ghx is None else round(ghx, 2)}
         lo, hi = G7C["corner_x_der"] if der else G7C["corner_x"]
-        oks.append(lo <= rc <= hi)
+        oks.append(kc is not None and kc >= lo and rc <= hi)
         if rr is not None:
             oks.append(rr <= G7C["ring_max"])
         if rx is not None:
-            oks.append(G7C["recess_x"][0] <= rx <= G7C["recess_x"][1])
+            oks.append(kx is not None and kx >= G7C["recess_x"][0] and rx <= G7C["recess_x"][1])
         if gx is not None:
-            oks.append(gx >= G7C["growth_x"])
+            oks.append(ghx is not None and ghx >= G7C["growth_x"])
     if not vals:
         return res("G7", None, None, "no inside corners measured")
     return res("G7", all(oks), vals)

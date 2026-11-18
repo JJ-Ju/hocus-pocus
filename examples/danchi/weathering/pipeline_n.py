@@ -1,0 +1,67 @@
+"""Round-N pipeline (the round-N generator in scripts/weathering): Decayed (Derelict + 25 years vacant) and the years-vacant steps between
+(Derelict + 5, + 10). The five presets and the rust control are round M's accepted builds (pipeline 103): the round-N
+changes act only on years vacant > 0, so those builds are not rebuilt. Every build is gated as it finishes and its
+texture checks run; a build is accepted only when both pass. Then the years-vacant series (Y1) over Derelict (103) and
+the accepted vacant builds, and the page spec (round M's spec plus "decayed" and "vacant").
+
+    python -I pipeline_n.py <tag> [N] [base tag]     N builds at once (default 3); base tag default 103
+
+Writes real/<tag>_spec.json; a line per build on stdout."""
+import json
+import os
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import batch_j as batch  # noqa: E402
+import pipeline_j as pj  # noqa: E402
+
+VAC = ["5", "10"]
+
+
+def main():
+    tag = sys.argv[1]
+    n0 = int(sys.argv[2]) if len(sys.argv) > 2 else 3
+    base = sys.argv[3] if len(sys.argv) > 3 else "103"
+    slots = os.path.join(HERE, "real", "%s_slots.txt" % tag)
+    R = lambda k: "real/R%s_%s" % (tag, k)  # noqa: E731
+    V = lambda v: "real/V%s_vacant_%s" % (tag, v)  # noqa: E731
+    pending = [{"out": R("decayed"), "args": ["decayed"]}]
+    pending += [{"out": V(v), "args": ["derelict", "--vacant", v]} for v in VAC]
+    lock = threading.Lock()
+    active = []
+    t0 = time.time()
+    while pending or active:
+        active = [(t, j) for t, j in active if t.is_alive()]
+        try:
+            n = int(open(slots).read().strip()) if os.path.exists(slots) else n0
+        except ValueError:
+            n = n0
+        while pending and len(active) < n:
+            j = pending.pop(0)
+            t = threading.Thread(target=batch.run, args=(j, lock))
+            t.start()
+            active.append((t, j))
+        time.sleep(3)
+    spec = json.load(open(os.path.join(HERE, "real", "%s_spec.json" % base), encoding="utf-8"))
+    spec["tag"], spec["base"], spec["decayed"] = tag, base, R("decayed")
+    ok, f = pj.accepted(R("decayed"))
+    if not ok:
+        spec.setdefault("rejected", {})["decayed"] = f
+    der = spec["presets"]["derelict"]
+    vd, vv, vbad = [], [], []
+    for v, d in [("0", der)] + [(v, V(v)) for v in VAC] + [("25", R("decayed"))]:
+        ok, f = pj.accepted(d)
+        (vd.append(d), vv.append(float(v))) if ok else vbad.append((v, f))
+    vj = "real/V%s_vacant_series.json" % tag
+    print("vacant steps %s rejected %s series: %s" % (vv, vbad, pj.series("vacant", vd, vj) if len(vd) >= 2 else "under two"),
+          flush=True)
+    spec["vacant"] = {"values": vv, "dirs": vd, "series": vj, "rejected_steps": vbad}
+    json.dump(spec, open(os.path.join(HERE, "real/%s_spec.json" % tag), "w"), indent=1)
+    print("wrote real/%s_spec.json (%.0f s)" % (tag, time.time() - t0), flush=True)
+
+
+if __name__ == "__main__":
+    main()

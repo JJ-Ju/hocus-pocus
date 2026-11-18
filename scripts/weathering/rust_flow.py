@@ -50,6 +50,19 @@ FOOT_HEAD = (0.05, 0.05, 0.20)       # head width 2 x (a0 + a1 u) m, at most thi
 FOOT_TAIL = (0.3, 0.7)               # tail width / head width
 FOOT_LEN = (0.08, 0.60)              # length a0 + a1 u (m)
 FOOT_OP = (0.45, 0.45)               # opacity a0 + a1 u
+# round N (B5; decayed-facade-evidence.md §4): with years vacant V > 0 a stain's head darkens and reddens with its rust's
+# age (more mass, more hematite and maghemite [S 30, 31]): toward LAB_HEAD_OLD by w = (1 - exp(-V / HEAD_TAU)) x u
+# (u the source's rust age 0-1), and the head (its top quarter) gains opacity x (1 + HEAD_OP_OLD w). V = 0: unchanged.
+LAB_HEAD_OLD = (36.0, 12.5, 17.5)    # [C] research §4 old heads L* 30-45, hue 45-60, C* 12-25: L* 36, hue 54.5, C* 21.5
+                                     # (round N looks: was L* 32, hue 47.7; the user: brown, hue 50-60, never pink)
+STAIN_SOAK = (1.0, 8.0, 0.15)        # round N (looks), V > 0: on the wall a stain soaks in (weather_fields.composite,
+                                     # wx_hires.replay): its colour multiplies the wall under it, x (1 + (C / clean - 1) s),
+                                     # s = a (1 + 1.0 a): the head near opaque, the tail still a film (a 0.6 -> 0.96, 0.15 ->
+                                     # 0.17); in with 1 - exp(-V / 8 years) (HEAD_TAU); at the fine stage a smooth film
+                                     # (detail x (1 +- 0.15)), not cover spots. [C]; research §4: compact brown at the source
+HEAD_TAU = 8.0                       # years [C]: ferrihydrite turns to hematite within ~3 years at pH 7-8 [S 31 (A)],
+                                     # the head's mass builds over decades [I]; between the two
+HEAD_OP_OLD = 0.30                   # [C] the compact brown head [S 30]: its opacity up to x 1.3 (capped at 0.92)
 CURTAIN_DX = (0.15, 0.25)            # m between drips under rusted rails
 CURTAIN_W = (0.02, 0.08)
 CURTAIN_K = 0.45                     # cover at the top of the face = this x the rails' rusted share there
@@ -195,6 +208,7 @@ C_ROOF, SEED_DX_ROOF, W_ROOF = 0.04, (0.10, 0.25), 2.0   # L3b: closer seeds; we
 C_BRIGHT, C_BARE, C_DARK = lab_to_lin(LAB_BRIGHT), lab_to_lin(LAB_BARE), lab_to_lin(LAB_DARK)
 C_RUN_HEAD, C_RUN_TAIL = lab_to_lin(LAB_RUN_HEAD), lab_to_lin(LAB_RUN_TAIL)
 C_HEAD, C_TAIL = lab_to_lin(LAB_HEAD), lab_to_lin(LAB_TAIL)
+C_HEAD_OLD = lab_to_lin(LAB_HEAD_OLD)   # round N (B5)
 
 
 def _runs(m, axis):
@@ -747,10 +761,10 @@ def _over_col(acc, col, ya, yb, xa, xb, a, c):
     acc[ya:yb, xa:xb] = na
 
 
-def stain(acc, col, mask, ppm, x0, y0, length_m, head_m, tail_m, op, key, confine=True):
+def stain(acc, col, mask, ppm, x0, y0, length_m, head_m, tail_m, op, key, confine=True, age=0.0):
     """A rust stain hanging from (x0, y0): a dark red head over its top quarter narrowing to a
     yellower tail in fingers (research §3-4: runs narrow, they do not fan out). Clipped to the
-    paint segment it starts on."""
+    paint segment it starts on. age (round N, B5, V > 0 only): the head's age weight 0-1."""
     H, W = acc.shape
     L = max(2, int(length_m * ppm))
     half = 0.5 * max(head_m, tail_m) * ppm + 3
@@ -770,6 +784,8 @@ def stain(acc, col, mask, ppm, x0, y0, length_m, head_m, tail_m, op, key, confin
     across = np.clip(1.0 - dx ** 2, 0, 1) ** 0.6
     along = np.clip(1.0 - t ** np.maximum(0.6 + 0.25 * fing, 0.25), 0, 1)        # fingers end at different heights
     a = op * across * along * (0.85 + 0.15 * nz.smoothstep(-1, 1, fing))
+    if age > 0:                                                                     # round N (B5): the old head's mass
+        a = a * (1.0 + HEAD_OP_OLD * age * (1.0 - np.clip(t / 0.25, 0, 1)))
     m = mask[ya:yb, xa:xb]
     if confine:                                                                     # never across a frame or a pipe
         brk = np.cumsum(~m, axis=1)
@@ -778,7 +794,8 @@ def stain(acc, col, mask, ppm, x0, y0, length_m, head_m, tail_m, op, key, confin
     a = np.clip(a * m, 0, 0.92).astype(F32)
     if a.max() < 0.01:
         return None
-    c = (C_HEAD[None, None, :] + (C_TAIL - C_HEAD)[None, None, :] * np.clip(t / 0.6, 0, 1)[..., None]).astype(F32)
+    ch_ = C_HEAD if age <= 0 else C_HEAD + (C_HEAD_OLD - C_HEAD) * float(min(age, 1.0))   # round N (B5)
+    c = (ch_[None, None, :] + (C_TAIL - ch_)[None, None, :] * np.clip(t / 0.6, 0, 1)[..., None]).astype(F32)
     c = np.broadcast_to(c, a.shape + (3,))
     _over_col(acc, col, ya, yb, xa, xb, a, c)
     return {"x": int(x0), "y": int(y0), "L_m": (yb - ya) / ppm, "w_m": head_m, "peak": float(a.max()), "kind": "rust_foot"}
@@ -1062,6 +1079,8 @@ def layer(plane, metal, a, share, key, pre=None, Ts=None, edge=None):
         S["bare_a"] = ba.astype(F32)
     # stains below the rusted feet (rule 9)
     M = S["M"]
+    V_ = float(plane.get("_V", 0.0) or 0.0)             # round N (B5): years vacant (unset at V = 0)
+    fV = float(1.0 - np.exp(-V_ / HEAD_TAU)) if V_ > 0 else 0.0
     from weather_measure import label
     lab, n = label(M["foot"] & rust)
     if n:
@@ -1101,7 +1120,7 @@ def layer(plane, metal, a, share, key, pre=None, Ts=None, edge=None):
             head = max(head, 1.6 * post_w)
             tail = head * r.uniform(*FOOT_TAIL)
             info = stain(acc, col, mask, ppm, xc, y0, ln, head, tail, FOOT_OP[0] + FOOT_OP[1] * ui,
-                         key + ("rf", i))
+                         key + ("rf", i), age=fV * ui)
             if info:
                 info["u"] = round(ui, 3)
                 marks.append(info)
@@ -1145,8 +1164,12 @@ def layer(plane, metal, a, share, key, pre=None, Ts=None, edge=None):
             if ln < 0.04:
                 continue
             wd = r.uniform(*CURTAIN_W)
+            ur_ = 0.0
+            if fV > 0:                                                  # round N (B5): the rails' rust age above
+                rr_u = rail_r[ya:y0, xa_:xb_]
+                ur_ = float(u[ya:y0, xa_:xb_][rr_u].mean()) if rr_u.any() else 0.0
             info = stain(acc, col, mask, ppm, int(x), int(y0), ln, wd, wd * r.uniform(0.5, 0.9),
-                         min(0.85, 0.35 + 0.6 * sh), key + ("rc", int(y0), int(x)))
+                         min(0.85, 0.35 + 0.6 * sh), key + ("rc", int(y0), int(x)), age=fV * ur_)
             if info:
                 info["kind"] = "rust_curtain"
                 marks.append(info)

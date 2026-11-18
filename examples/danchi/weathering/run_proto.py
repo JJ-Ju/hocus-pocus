@@ -234,6 +234,8 @@ def run(out_dir, cfg, planes=None, preview=True, fixed_gains=None, bases=None):
                 arrs["peel_b"] = fl_["peeling"]["conc"].astype(np.float16)
             if fl_["peeling"].get("halo") is not None:
                 arrs["peel_h"] = fl_["peeling"]["halo"].astype(np.float16)
+            if fl_["peeling"].get("g") is not None:                  # round N (B1): the flakes' re-weathering share (V > 0)
+                arrs["peel_g"] = fl_["peeling"]["g"].astype(np.float16)
         for k_, n_ in (("rust_run", "run_a"), ("rust_bare", "bare_a")):
             if k_ in fl_:
                 arrs[n_] = fl_[k_]["alpha"].astype(np.float16)

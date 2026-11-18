@@ -42,6 +42,7 @@ python -I pipeline_k.py <tag> [N]       # round K: presets, and the rust sweep a
 python -I render_player_k.py <build_dir> <out_dir> [--spec view,...] [view ...]   # round K: player views; --spec adds the sheen's sky-reflection pair
 python -I pipeline_l.py <tag> [N]       # round L: presets, Decayed and the years-vacant steps, and the rust control on its curve
 python -I pipeline_m.py <tag> [N]       # round M: presets, the rust control on its curve, and rust 1.25 alone (no Decayed)
+python -I pipeline_n.py <tag> [N] [base]  # round N: Decayed and the years-vacant steps (+5, +10) over round M's accepted builds
 ```
 
 `pipeline_k.py` reads `real/<tag>_slots.txt`, when present, as the number of builds at once, so two pipelines can share
@@ -62,6 +63,39 @@ places). `real_planes.py` turns the captures into planes with their features: to
 corner heads, fixings, shelter, flow starts at depth steps, and the construction joints on the
 solid walls. `run_proto.py` holds the build loop and the stand-in planes (`facade_synth.py`) used
 for fast iteration.
+
+## Accepted builds, round N
+
+Rulebook 1.11 (round N), 100 rules. Round N adds Decayed (Derelict left vacant for 25 years) and the years-vacant control
+between them (Derelict + 5, + 10). Everything new acts only on vacant years: New to Derelict and the rust control are
+round M's builds (pipeline 103), bit-identical at zero years, re-checked under the changed rule measures and not rebuilt.
+Accepted in pipeline 105, each through the gate (85 single-building rules) and the texture checks: Derelict + 5,
+Derelict + 10, Decayed; the years-vacant series (Y1) over 0 / 5 / 10 / 25 years is accepted.
+
+The generator: dirt rises toward a ceiling over decades and growth follows the years; flakes re-weather by the years
+they have been open (dirt in the concrete's texture, growth, rust that soaks in; the older coat on a 5-year clock);
+added streaks go to the vertical lines; growth collects at the feet of inside corners and recesses, each foot on its
+own clock; on the open wall fine marks merge while deposit settles more in inside corners, at seam crossings, at the
+foot and under the top; a thick deposit's colour levels off toward a dark neutral.
+
+The rules (each with its evidence in the rulebook's revisions): zone floors on the deposit ratio
+k = ln(1 - D_zone) / ln(1 - D_wall) and growth on the hazard ratio; years-vacant entries judged between Derelict's and
+Decayed's rows; C3 counted at the layer's own 90th percentile; A2 and D1 count a 4 m cell from a quarter measured
+(flakes are masked out, and at one half Decayed's south front kept 19 of 180 cells); E1 compares the unit bays beside
+a stair core about their own mean; T3 split into painted cells, flaked cells (summed luminance) and 6 cm blocks.
+
+| | Derelict | + 5 | + 10 | Decayed (+ 25) |
+|---|---|---|---|---|
+| D1, 4 m cells, south / north | 0.31 / 0.33 | 0.31 / 0.33 | 0.32 / 0.31 | 0.33 / 0.31 |
+| E1 bay to bay, north | 0.53 | 0.43 | 0.42 | 0.34 |
+| G7 growth at corner feet, north (-ln ratio) | 3.5 | 3.5 | 3.6 | 2.8 |
+| F5 growth at top corners, north (-ln ratio) | 2.6 | 3.3 | 3.1 | 2.2 |
+| M1 light growth, b* per 0.1 D | 3.05 | 2.92 | 2.71 | 2.75 |
+| N5 drip edges, b* | 3.07 | 3.20 | 3.25 | 3.21 |
+
+Known weak points: young growth is soft patches without crusts or rims; the north foot's dark spires go soft with the
+vacant years; the structure (cracks, spalls, railings, glass) is still Derelict's. Research:
+`docs/redesign/research/decayed-facade-evidence.md`.
 
 ## Accepted builds, round M
 

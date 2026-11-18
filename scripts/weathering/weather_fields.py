@@ -111,6 +111,40 @@ def clock(age, upkeep):
 # advance at upkeep-0 rates per year; damage holds (its geometry is round D3's)
 VAC_RATE = {"rust": 0.025, "efflorescence": 0.008, "cracks": 0.0, "wear": 0.014, "damage": 0.0, "fading": 0.004}   # cracks and damage held: the crack tracer (D2) and damage geometry (D3) come later; webbing was rejected
 VAC_MAX = {"rust": 1.5}       # rust past 1.0 is past ISO Ri5 (R1's top band); the rest stop at 1
+# round N (B2): the clocks no longer stop at E 27.1 while vacant. Past the last anchor each dirt term approaches a ceiling
+# on a bounded exponential, L(t) = L_inf - (L_inf - L_27.1) exp(-t / tau) (decayed-facade-evidence.md §1.1, [S 4]
+# citing Brimblecombe and Grossi). Its remaining rise is VAC_TAIL_H x its rise over the table's last segment (E 19.8 ->
+# 27.1, Worn -> Neglected), capped at 1 for the layers that stop there; tau is the clean-air e-folding time (§1.2: 20-27
+# years at 1 ug/m3 of black carbon; the lower end). H is set so that Decayed's open wall lands in the clean-air ceiling's
+# D 0.42-0.51 (§1.2, Key answer 2) at Decayed's solved gains (clocks/NOTES.txt). Growth follows years: bio_years(preset)
+# + V (REPORT B2). Only while vacant (V > 0); continuous as V -> 0. washed is not read by the generator (kept in step).
+VAC_TAIL_TAU = 20.0
+VAC_TAIL_H = 1.0
+VAC_TAIL_KEYS = ("soiling", "streaks", "stains", "base", "washed", "film_k")
+VAC_TAIL_CAP = {"streaks": 1.0, "stains": 1.0, "base": 1.0, "soiling": 9.0, "washed": 1.0, "film_k": 9.0}
+VAC_BIO_YEARS = True
+
+
+def bio_amount(t):
+    """The growth control's amount for t years unattended: the inverse of bio_years."""
+    xs, ys = BIO_STEPS
+    if t <= 0:
+        return 0.0
+    if t < ys[0]:
+        return float(xs[0] * t / ys[0])
+    if t > ys[-1]:
+        k = np.log(ys[-1] / ys[-2]) / (xs[-1] - xs[-2])
+        return float(xs[-1] + np.log(t / ys[-1]) / k)
+    return float(np.interp(np.log(t), np.log(ys), xs))
+
+
+def vac_tail(E, V):
+    """Round N (B2): the share of the way from the E 27.1 anchor to the ceiling, for the years past
+    max(27.1, the preset's own E) spent vacant (0 when not vacant)."""
+    if V <= 0:
+        return 0.0
+    x = E - max(AUTO_E[-1], E - V)
+    return float(1.0 - np.exp(-x / VAC_TAIL_TAU)) if x > 0 else 0.0
 
 
 def auto_amounts(cfg):
@@ -120,6 +154,16 @@ def auto_amounts(cfg):
     if V > 0:                                          # round L: vacant: no repaint
         R, E = R + V, E + V
     a = {k: float(np.interp(E, AUTO_E, v)) for k, v in AUTO.items()}
+    if V > 0:                                          # round N (B2): past E 27.1 toward a ceiling; growth by years
+        f_ = vac_tail(E, V)
+        if f_ > 0:
+            for k in VAC_TAIL_KEYS:
+                last, prev = AUTO[k][-1], AUTO[k][-2]
+                ceil_ = min(VAC_TAIL_CAP.get(k, 9.0), last + VAC_TAIL_H * (last - prev))
+                a[k] = float(a[k] + (ceil_ - last) * f_)
+        if VAC_BIO_YEARS:
+            b0 = float(np.interp(E - V, AUTO_E, AUTO["bio"]))
+            a["bio"] = bio_amount(bio_years(b0) + V)
     care = 1.0 + 0.6 * (0.5 - up)                     # neglect pushes the age-driven layers
     for k, v in AUTO_A.items():
         a[k] = float(np.clip(np.interp(age, AUTO_AGE, v) * care + VAC_RATE.get(k, 0.0) * V, 0, VAC_MAX.get(k, 1.0)))
@@ -402,13 +446,50 @@ def est_tail(u, est, L=None):
     return u + (slow - u) * k
 
 
+VAC_CHAN = (0.10, 0.25, 0.30, 0.45, 0.40, 0.045, 0.012, 0.55, 0.85, 0.75, 0.9, 0.90)
+# round N (looks; the user: the +25 bay-line channel read as a ruler-straight pipe): while vacant a channel on a vertical
+# line is a water path, not a bar. Its weight k = (its amount - the preset's own) / 0.10 (0 at V = 0, continuous).
+# Along its height: below its source (the top of each storey segment: a floor joint, a sill, the top) it fans out,
+# x (1 + 0.25 k) wider and x (1 + 0.30 k) darker, over the first 0.45 m; elsewhere it pinches and swells (width
+# x exp(0.40 n), n a smooth normal field at 2.5 nodes per m); it breaks where it thins (opacity x smoothstep(0.55, 0.85)
+# of that pinch with the fan: about a sixth of its length); its centre wanders 4.5 cm (std, 1 m waves) plus 1.2 cm
+# (0.25 m waves); it splits into two strands 0.75 of its half-width either side where a second field passes 0.9 (about a
+# fifth of its length), each x 0.9 as dark; its width x 0.90 overall, so the fans stay inside H6's 0.3 m (a first try at
+# x 1.6 fans pushed 14 % more streak area onto the open wall), and never over x 1.1. [C] all, from photographs of water paths on joints
+# (decayed-facade-evidence.md §3: channels follow joints and sills, fan below sources, divide into rivulets).
+
+
+def _vac_chan_mod(ppm, ya, yb, y0, key, kv):
+    """Round N (looks): the water path's modulation along a channel segment (rows ya..yb): width factor, opacity
+    factor, centre offset (px) and split weight, each blended in by kv."""
+    K_, fan_, fan_op, fan_m, pinch, wan, wan2, b_lo, b_hi, sep_, split_t, _ = VAC_CHAN
+    rv = nz.rng(*key, "vacch")
+    yy = np.arange(ya, yb).astype(np.float64)
+    Lm = max((yb - ya) / ppm, 0.05)
+
+    def sn(per_m):
+        nn = max(4, int(Lm * per_m) + 3)
+        return np.interp(yy, np.linspace(ya, yb, nn), rv.normal(0, 1, nn))
+    s_m = np.clip((yy - y0) / ppm, 0, None)
+    fan = np.exp(-s_m / fan_m)
+    pf_ = (1.0 + fan_ * fan) * np.exp(pinch * sn(2.5) - 0.5 * pinch ** 2)
+    wf_ = np.minimum(VAC_CHAN[11] * pf_, 1.1)          # never much wider than the channel: H6's 0.3 m band
+    of_ = (1.0 + fan_op * fan) * nz.smoothstep(b_lo, b_hi, pf_)
+    off = (wan * sn(1.0) + wan2 * sn(4.0)) * ppm
+    spl = nz.smoothstep(split_t - 0.2, split_t + 0.2, sn(2.0))
+    return (1.0 + kv * (wf_ - 1.0))[:, None], (1.0 + kv * (of_ - 1.0))[:, None], (kv * off)[:, None], (kv * spl)[:, None]
+
+
 def stamp_run(acc, mask, ppm, x0, y0, length_m, w0_m, w1_m, opacity, key, striate=0.35,
-              wobble_m=0.02, profile_p=0.6, tail=0.5, lean_px=0.0):
+              wobble_m=0.02, profile_p=0.6, tail=0.5, lean_px=0.0, vac=0.0):
     """One run (streak), darkest at its source and fading downward (F2), ragged edges, inner
-    vertical striation, clipped to the surface, 'over' build-up."""
+    vertical striation, clipped to the surface, 'over' build-up. vac (round N, looks): the vacant
+    water-path weight of a channel on a line (0: unchanged)."""
     H, W = acc.shape
     L = max(2, int(length_m * ppm))
     half = max(w0_m, w1_m) * ppm * 0.5 + wobble_m * ppm + 2 + abs(lean_px)
+    if vac > 0:                                                    # round N (looks): room for the fan and the wander
+        half = half * (1.0 + 1.5 * vac) + vac * 0.15 * ppm
     xa, xb = int(max(0, x0 - half - 2)), int(min(W, x0 + half + 3))
     ya, yb = int(max(0, y0)), int(min(H, y0 + L))
     if xb <= xa or yb <= ya:
@@ -425,11 +506,21 @@ def stamp_run(acc, mask, ppm, x0, y0, length_m, w0_m, w1_m, opacity, key, striat
     cen = x0 + wob[:, None]
     if lean_px:                                                    # round I (G1): leaves its source, then drifts aside
         cen = cen + lean_px * nz.smoothstep(0.0, max(1.0, RUN_LEAN_M * ppm), yy - y0)
+    if vac > 0:                                                    # round N (looks): a water path, not a bar
+        wfm, ofm, offm, splm = _vac_chan_mod(ppm, ya, yb, y0, key, vac)
+        hw = hw * wfm
+        cen = cen + offm
     thin = hw < RUN_THIN_PX                                        # round I (G1): thin runs on the pixel grid
     if RUN_FIX:
         cen = np.where(thin, np.round(cen), cen)
     dx = np.abs(xx - cen) / np.maximum(hw, 0.6)
     across = np.clip(1.0 - dx * dx, 0.0, 1.0) ** profile_p
+    if vac > 0:                                                    # round N (looks): two strands where it splits
+        sep = VAC_CHAN[9] * hw * splm
+        hs = np.maximum(hw * (1.0 - 0.45 * splm), 0.6)
+        two = np.maximum(np.clip(1.0 - (np.abs(xx - cen + sep) / hs) ** 2, 0, 1),
+                         np.clip(1.0 - (np.abs(xx - cen - sep) / hs) ** 2, 0, 1)) ** profile_p
+        across = (across * (1.0 - splm) + two * VAC_CHAN[10] * splm) * ofm
     along = np.clip(1.0 - np.clip(t, 0, 1) ** tail, 0.0, 1.0)
     if striate > 0:
         k = max(1, int(0.015 * ppm))
@@ -677,11 +768,38 @@ def sources_along_tops(plane, key, density_per_m, gap_sigma=1.0):
     return out
 
 
-def channel_columns(plane, F, a, key):
+def vac_line_cols(plane):
+    """Round N (B4): columns within VAC_LINE_M of a vertical line, as rule H6 reads them (gate_i.line_mask): a vertical
+    joint over 10 % of the plane's height, a bay division, a painted wall's end. Float 0/1 per column (cached)."""
+    if "_vlines" in plane:
+        return plane["_vlines"]
+    mask, ppm = plane["mask"], plane["ppm"]
+    H, W = mask.shape
+    b = int(VAC_LINE_M * ppm)
+    cols = np.zeros(W, bool)
+    jv = plane.get("joint_v")
+    if jv is not None:
+        for c in np.flatnonzero(np.asarray(jv).sum(axis=0) > 0.1 * H):
+            cols[max(0, c - b):c + b + 1] = True
+    for c in plane.get("bay_cols") or []:
+        cols[max(0, int(c) - b):int(c) + b + 1] = True
+    cls = plane.get("cls")
+    wall = mask & np.isin(cls, (1, 2)) if cls is not None else mask
+    xs = np.flatnonzero(wall.any(axis=0))
+    if xs.size:
+        cols[xs[0]:xs[0] + b] = True
+        cols[max(0, xs[-1] - b):xs[-1] + 1] = True
+    plane["_vlines"] = cols.astype(np.float64)
+    return plane["_vlines"]
+
+
+def channel_columns(plane, F, a, key, a_line=None, line=None):
     """Columns where the wall channels water from top to bottom, in a fixed priority order (the
     first n at a lower amount are the first n at a higher one). Score: continuity of wall below
     the top x (vertical joint 3x, bay division 2x, plane end 2x) x the cause field at the top.
-    One per 11 m at amount 0.25, one per 4 m at 1.0, at least 1.5 m apart."""
+    One per 11 m at amount 0.25, one per 4 m at 1.0, at least 1.5 m apart.
+    Round N (B4): with a_line > a and a line mask, the channels the amount adds past a go on the
+    lines only (the first n at amount a are unchanged)."""
     mask, ppm = plane["mask"], plane["ppm"]
     H, W = mask.shape
     tr, gr = plane.get("top_row"), plane.get("ground_row")
@@ -737,6 +855,14 @@ def channel_columns(plane, F, a, key):
             break
         if all(abs(int(x) - o) >= gap for o in out):
             out.append(int(x))
+    if a_line is not None and line is not None and a_line > a:
+        n1 = int(np.ceil(width_m / 25.0 * (CH_N[0] + CH_N[1] * a_line) - 0.2))
+        gap1 = VAC_CH_GAP * ppm
+        for x in order:
+            if len(out) >= n1 or w[x] <= 0:
+                break
+            if line[x] > 0 and all(abs(int(x) - o) >= gap1 for o in out):
+                out.append(int(x))
     return out
 
 
@@ -780,9 +906,30 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
         return acc, None, marks
     rain = plane.get("face_rain", 1.0)
     bias = 0.8 + 1.0 * cfg.get("exposure", 0.6)
+    # round N (B4): while vacant, the streak amount added past the preset's own (a - a0) goes to the vertical lines:
+    # runs from sources there and channels there take the full amount (more, wider and longer runs); the open wall keeps
+    # the preset's extent. a0 = a when not vacant (unchanged).
+    a0, line = a, None
+    Vv = float(cfg.get("vacant", 0.0) or 0.0)
+    if VAC_LINES and Vv > 0:
+        try:
+            a0 = min(a, min(1.0, float(auto_amounts(dict(cfg, vacant=0.0))[2]["streaks"])))
+        except Exception:  # noqa: BLE001
+            a0 = a
+        if a > a0:
+            line = vac_line_cols(plane)
+
+    def amt(x_):
+        if line is None:
+            return a
+        return a0 + (a - a0) * float(line[int(min(max(x_, 0), W - 1))])
     omax = (OMAX[0] + OMAX[1] * a) * og
     alpha = 1.75 - 0.25 * a                 # length tail: heavier with the amount, never below 1.5
-    srcs = [(x, y, "top") for x, y in sources_along_tops(plane, key + ("tops",), TOP_DENS[0] + TOP_DENS[1] * a)]
+    srcs = [(x, y, "top") for x, y in sources_along_tops(plane, key + ("tops",), TOP_DENS[0] + TOP_DENS[1] * a0)]
+    if line is not None:                    # round N (B4): the extra top sources only on the lines
+        have_ = set((x, y) for x, y, _ in srcs)
+        srcs += [(x, y, "top") for x, y in sources_along_tops(plane, key + ("tops_vac",), TOP_DENS[1] * (a - a0))
+                 if line[min(x, W - 1)] > 0 and (x, y) not in have_]
     srcs += [(x, y, "sill") for (y, x) in plane.get("sill_ends", [])]
     srcs += [(x, y, "corner") for (y, x) in plane.get("corner_heads", [])]
     srcs += [(x, y, "fixing") for (y, x, _k) in plane.get("fixings", [])]
@@ -790,6 +937,9 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
     C, hgt = F.C, F.hgt
     for (x, y, kind) in srcs:
         r = nz.rng(*key, "src", kind, x, y)
+        as_ = amt(x)                                     # round N (B4): this source's amount (a when not vacant)
+        omax_ = omax if line is None else (OMAX[0] + OMAX[1] * as_) * og
+        alpha_ = alpha if line is None else 1.75 - 0.25 * as_
         yy, xx = min(y, H - 1), min(x, W - 1)
         room = region_below(mask, y + 1, x, H)
         if room < 0.05 * ppm:
@@ -799,21 +949,21 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
         s *= {"sill": 1.6, "corner": 1.3, "joint": 0.45, "fixing": 0.6, "top": TOP_K[0]}.get(kind, 1.0)
         if r.random() > 0.35 + 0.65 * hgt[yy, xx] ** 1.2:  # driven rain wets the upper storeys more
             continue
-        if s < 0.25 and r.random() > a * hf / 2.0:        # weak sources show on dirtier, higher walls
+        if s < 0.25 and r.random() > as_ * hf / 2.0:        # weak sources show on dirtier, higher walls
             continue
-        nruns = 1 + int(r.random() < 0.35 + 0.4 * a) + int(r.random() < RUN3 * a)
+        nruns = 1 + int(r.random() < 0.35 + 0.4 * as_) + int(r.random() < RUN3 * as_)
         for j in range(nruns):
             rj = nz.rng(*key, "run", kind, x, y, j)
             # power law N(>L) ~ L^-1.5: each octave down holds 2.8x the runs (C3), few reach the
             # next drip edge, so a cap (the parapet's foot) does not pile them up
-            Lm = 0.07 * (1.0 + 0.5 * a) * hf ** 0.5 * s ** 0.3 * (1.0 + rj.pareto(alpha))
+            Lm = 0.07 * (1.0 + 0.5 * as_) * hf ** 0.5 * s ** 0.3 * (1.0 + rj.pareto(alpha_))
             if kind == "top":                                # panel faces: short runs from the grooves
                 Lm *= TOP_K[1]
             est_ = False
-            if rj.random() < EST_SHARE[0] + EST_SHARE[1] * a:
+            if rj.random() < EST_SHARE[0] + EST_SHARE[1] * as_:
                 Lm = 0.8 * (1.0 + rj.pareto(EST_TAIL))         # an established run: 0.8 m up, power law
                 est_ = True
-            gw = CAP_WET * float(nz.smoothstep(0.40, 0.55, a))    # wetter walls: more and shorter stops (C3)
+            gw = CAP_WET * float(nz.smoothstep(0.40, 0.55, as_))    # wetter walls: more and shorter stops (C3)
             if CAP_SHORT > 0 and Lm > room / ppm and rj.random() < CAP_SHORT + (0.95 - CAP_SHORT) * gw:
                 Lm = room / ppm * rj.uniform(0.35 - 0.10 * gw, 0.9 - 0.30 * gw)   # most runs stop short of the next drip edge
             Lm = min(Lm, room / ppm)
@@ -828,11 +978,11 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
                 w0, w1 = rj.uniform(0.008, 0.025) * lw, rj.uniform(0.015, 0.05) * lw
             else:
                 w0, w1 = rj.uniform(0.006, 0.03) * lw, rj.uniform(0.010, 0.055) * lw
-            w0, w1 = w0 * (1.0 + RUN_WA * a), w1 * (1.0 + RUN_WA * a)   # wetter walls, wider runs
-            op = omax * min(1.4, s) * rj.uniform(OP_LO, 1.0) * (0.75 if j else 1.0)
+            w0, w1 = w0 * (1.0 + RUN_WA * as_), w1 * (1.0 + RUN_WA * as_)   # wetter walls, wider runs
+            op = omax_ * min(1.4, s) * rj.uniform(OP_LO, 1.0) * (0.75 if j else 1.0)
             op *= min(1.0, (Lm / 0.4) ** 0.4)               # a short drip is a little dirty water
-            if rj.random() < 0.18 + 0.08 * a:                # layering: some runs much darker (round F)
-                op *= rj.uniform(DARK_K[0], DARK_K[1]) * (1.0 + DARK_A * max(0.0, a - DARK_A0))
+            if rj.random() < 0.18 + 0.08 * as_:                # layering: some runs much darker (round F)
+                op *= rj.uniform(DARK_K[0], DARK_K[1]) * (1.0 + DARK_A * max(0.0, as_ - DARK_A0))
             if not j:
                 dx = 0.0
             elif RUN_DX:                                     # the film divides: rivulets a few cm apart
@@ -852,26 +1002,33 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
         a_ch = max(a, float(auto_amounts(cfg)[2]["streaks"]))   # solver's accent gain (H4 counts them)
     except Exception:  # noqa: BLE001
         a_ch = a
-    for ci, x in enumerate(channel_columns(plane, F, a_ch, key)):
+    if line is not None:                     # round N (B4): the channels the vacant years add go on the lines
+        a_ch0 = max(a0, min(1.0, a_ch - (a - a0)))
+        ccols = channel_columns(plane, F, a_ch0, key, a_line=a_ch, line=line)
+    else:
+        ccols = channel_columns(plane, F, a_ch, key)
+    for ci, x in enumerate(ccols):
         rc = nz.rng(*key, "chan", x)
+        ac_ = amt(x)                         # round N (B4): this channel's amount (a when not vacant)
+        omax_ = omax if line is None else (OMAX[0] + OMAX[1] * ac_) * og
         rows = np.flatnonzero(mask[:, x])
         if rows.size == 0:
             continue
         u_len, u_op, u_dark, u_w, u_g = rc.random(), rc.uniform(0.7, 1.2), rc.random(), rc.uniform(0.06, 0.16), rc.uniform(1.4, 2.6)
-        u_w *= CH_WA[0] + CH_WA[1] * a
+        u_w *= CH_WA[0] + CH_WA[1] * ac_
         u2, u3 = rc.random(), rc.random()
-        n_str = 1 + int(u2 < CH_STRANDS[0][0] + CH_STRANDS[0][1] * a) + int(u3 < CH_STRANDS[1][0] + CH_STRANDS[1][1] * a)
+        n_str = 1 + int(u2 < CH_STRANDS[0][0] + CH_STRANDS[0][1] * ac_) + int(u3 < CH_STRANDS[1][0] + CH_STRANDS[1][1] * ac_)
         offs = [0.0] + list(rc.uniform(CH_STRAND_DX[0], CH_STRAND_DX[1], n_str - 1) * rc.choice([-1, 1], n_str - 1))
         str_op = [1.0] + list(rc.uniform(0.5, 0.8, n_str - 1))
         Hw = (rows[-1] - rows[0]) / ppm
         if ci == 0 and CH_MAIN:              # the wall's main water path: most of its height (H4)
-            Lc = Hw * min(1.0, 0.35 + 0.8 * a + 0.25 * u_len)
+            Lc = Hw * min(1.0, 0.35 + 0.8 * ac_ + 0.25 * u_len)
         else:                                # the rest by a power law from 3.5 m: more short than long (C3)
-            Lc = min(Hw, CH_CAP * (0.7 + 0.6 * a), (CH_GROW[0] + CH_GROW[1] * a) *
-                     3.5 * max(u_len, 1e-6) ** (-1.0 / (CH_TAIL[0] - CH_TAIL[1] * min(a, 1.0))))
-        op0 = omax * u_op * (1.6 if u_dark < 0.20 + 0.25 * a else 1.0)
+            Lc = min(Hw, CH_CAP * (0.7 + 0.6 * ac_), (CH_GROW[0] + CH_GROW[1] * ac_) *
+                     3.5 * max(u_len, 1e-6) ** (-1.0 / (CH_TAIL[0] - CH_TAIL[1] * min(ac_, 1.0))))
+        op0 = omax_ * u_op * (1.6 if u_dark < 0.20 + 0.25 * ac_ else 1.0)
         if ci == 0 and CH_MAIN:              # the main path runs long but stays a film, not a stripe (H1)
-            op0 = max(omax * u_op * CH_MAIN_OP, CH_MAIN_MIN * og)   # but always visible down its length (H4)
+            op0 = max(omax_ * u_op * CH_MAIN_OP, CH_MAIN_MIN * og)   # but always visible down its length (H4)
             u_w = u_w * CH_MAIN_W
         target = damp if (plane.get("orient") == "N" and u_dark > 0.6) else acc
         fade = CH_MAIN_FADE if (ci == 0 and CH_MAIN) else 0.55     # the main path stays one run (C3)
@@ -889,7 +1046,7 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
         if CH_CUT_AT_JOINTS:
             cuts = sorted(real)
         y, done, seg = int(rows[0]), 0.0, 0
-        pm = CH_MID * float(nz.smoothstep(0.40, 0.55, a)) if ci > 0 else 0.0
+        pm = CH_MID * float(nz.smoothstep(0.40, 0.55, ac_)) if ci > 0 else 0.0
         if pm > 0:                                       # wetter walls also shed water from the lower ledges (D1)
             rm = nz.rng(*key, "chanmid", x)
             fl = [int(r_) for r_ in (plane.get("floor_rows") or []) if rows[0] + 2 * ppm < r_ < rows[-1] - 3 * ppm
@@ -919,7 +1076,7 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
             last = done + Ls >= Lc - 1e-6
             ovl = CH_OVERLAP_REAL if (at_cut is not None and at_cut in real) else 0.35   # a joint interrupts (round I)
             Ld = Ls if last else min(room_m, Ls + ovl)       # overlap into the next storey: one channel
-            p_part = CH_PARTIAL[0] + CH_PARTIAL[1] * a
+            p_part = CH_PARTIAL[0] + CH_PARTIAL[1] * ac_
             src_next = (at_cut is None) or (at_cut in real) or not CH_PART_AT_SOURCE   # the next one restarts at a source
             end_here = False
             if ci > 0 and not last and p_part > 0:          # round I (C3): this storey's deposit may stop partway
@@ -932,12 +1089,15 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
                         end_here = True
             main_cont = bool(CH_MAIN_CONT) and ci == 0 and CH_MAIN and at_cut is not None and at_cut not in real
             beat = rc.uniform(0.8, 1.25)                     # each storey's run a little different
+            kv_ = 0.0
+            if line is not None and VAC_CHAN is not None:    # round N (looks): a water path on the line
+                kv_ = float(np.clip((ac_ - a0) / VAC_CHAN[0], 0.0, 1.0))
             for k_, (o_, so_) in enumerate(zip(offs, str_op)):
                 wk = 1.0 if k_ == 0 else 0.45
                 ok, info = stamp_run(target, mask, ppm, x + o_ * ppm, y, Ld, wk * u_w * (1 + (u_g - 1) * t0),
                                      wk * u_w * (1 + (u_g - 1) * t1), so_ * beat * op0 * (1.0 - fade * t0),
                                      key + ("chan", x, seg, k_), striate=0.35,
-                                     tail=0.6 if last else (CH_MAIN_CONT if main_cont else 2.5))
+                                     tail=0.6 if last else (CH_MAIN_CONT if main_cont else 2.5), vac=kv_)
                 if ok and k_ == 0:
                     info["kind"] = "channel"
                     marks.append(info)
@@ -949,14 +1109,15 @@ def layer_streaks(plane, F, cfg, a, key, og=1.0):
     # seam crossings: water collects where joints cross (a small head and a short run)
     for (y, x) in joint_crossings(plane):
         rx = nz.rng(*key, "jx", y, x)
-        if rx.random() > 0.6 + 0.4 * a:
+        ax_ = amt(x)                         # round N (B4): crossings sit on the lines
+        if rx.random() > 0.6 + 0.4 * ax_:
             continue
-        stamp_blob(acc, ppm, x, y, rx.uniform(0.03, 0.05), rx.uniform(0.25, 0.45) * (0.7 + XING_A * a) * og, key + ("jxb", y, x),
+        stamp_blob(acc, ppm, x, y, rx.uniform(0.03, 0.05), rx.uniform(0.25, 0.45) * (0.7 + XING_A * ax_) * og, key + ("jxb", y, x),
                    ragged=0.4, hard=0.1)
         room = region_below(mask, y + 1, x, H) / ppm
         if room > 0.1:
             ok, info = stamp_run(acc, mask, ppm, x, y + 1, min(room, rx.uniform(0.08, 0.28)),
-                                 0.012, rx.uniform(0.025, 0.05), rx.uniform(0.25, 0.40) * (0.7 + 0.6 * a) * og,
+                                 0.012, rx.uniform(0.025, 0.05), rx.uniform(0.25, 0.40) * (0.7 + 0.6 * ax_) * og,
                                  key + ("jxr", y, x), striate=0.2, tail=rx.uniform(0.4, 0.8))
             if ok:
                 info["kind"] = "jointx"
@@ -1085,6 +1246,28 @@ LOAD_DECAY_M = 7.0          # metres of run-off over which the carried dirt fall
 CK_TL_EXP = 0.6             # the film pattern's strength follows the tone (load) to this power
 C_ANISO = (1.0, 1.0)        # the cause field's correlation (vertical, horizontal); 1.6 vertical was tried in T79
 HGT_RAIN = (0.80, 0.60, 2.0)   # driven rain on the tone: a + b x height ** c
+# round N p2 (dirt): decades vacant. V > 0 only; every term rides on sv = 1 - exp(-V / VAC_WASH_TAU), 0 at V = 0.
+VAC_WASH_TAU = 20.0         # years: the soiling tail's clock (VAC_TAIL_TAU; evidence §1.2: e-folding 20-27 at 1 ug/m3 [S 4])
+VAC_MERGE = (0.5, 0.5, 0.5)   # (1.0 as delivered; 0.5 keeps A2's floor, roundN/p2/lead vd) the open wall's fine marks merge (evidence §1.3 [S 13]): the film pattern's strength and the
+                            # grain / coat texture x (1 - this sv (1 - Z)), Z = clip(exc / [2]) or the splash zone: the zones
+                            # (shelter, tops, corners, recesses, seams, foot) keep theirs; the pattern's mean strength is kept [C]
+VAC_CKMAC = 0.0             # (off: the lead's review. At 8.0 it met D1 on the stair cores' cells but drew hard brown blotches,
+                            # roundN/p2/lead) ... the pattern follows the macro tone (the large unmodelled causes) x macro ** (this sv):
+                            # large zones keep (and gain) their contrast while the open wall evens out (evidence §1.3 [S 8, 9]) [C]
+VAC_CKLIM = (1.5, 2.5)      # ... the pattern's factor kept within exp(-[1]) .. exp([0]): no leopard blotches [C]
+VAC_DZONE = (1.2, 0.0, 3.0, 2.5)   # the vacant years' deposit settles more in the zones: inside corners, (recesses: off,
+                            # at 1.0 the north front's bay-to-bay coherence E1 fell 0.23 -> 0.13, roundN/p2/lead), seam
+VAC_DZONE5 = 1.3            # crossings, the foot, and under the top (F5) x (1 + this sv) (evidence §1.3: sheltered stay dark) [C]
+VAC_TINT = 1.8              # the dirt tint's warm / soot / damp weights x 1 / (1 + this sv alpha): a thick deposit goes dark
+                            # grey-brown, its chroma levels off (evidence §1.1: settled particles L* about 30 [S 4]) [C]
+VAC_EDGE = 1.2              # drip and lower edges: edge_dirt -> the old deposit's chromaticity at its own luminance, x this sv
+VAC_OLD_LAB = (30.0, 1.0, 3.0)   # thick old deposit: L* about 30 (evidence §1.1 [S 4]), near neutral; a* b* [C]
+
+
+def vac_sv(plane):
+    """Round N p2 (dirt): the vacancy's washing clock, 0 at V = 0."""
+    V_ = float(plane.get("_V", 0.0) or 0.0) if plane is not None else 0.0
+    return float(1.0 - np.exp(-V_ / VAC_WASH_TAU)) if V_ > 0 else 0.0
 
 
 SOIL_LIGHT = (14.5, 1.0, 2.0)    # (E0, q, cap): under the Worn clock the coat and the grain keep their strength (round H)
@@ -1149,6 +1332,94 @@ F5_K = (1.8, 3.1)           # their excess in the soiling field: band, top corne
                             # J13: S band 1.34, corners 1.58 at (1.4, 2.6))
 F5_BAND_M = 0.45            # J13: the band's fall-off below the top (was 0.30: 1.73x at 5 cm, 1.10x by 0.5 m)
 F5_WET = 0.85               # top corners' growth wetness at Derelict
+VAC_CORNER = (2.0, 3.0, 0.95, 1.8)   # round N (B3): while vacant the top-corner wet zone's e-fold widens from 0.9 to 2 m,
+                            # no longer cut at the 1.5 m box, peak 0.95 x clip(1.8 x exp(-d_top/2) exp(-d_end/2)): on a north face
+                            # W3 (>= 0.70) where d_top + d_end <= 1.79 m, W2 (>= 0.40) to 2.9 m (the 0.85 / 1.6 of Derelict's term
+                            # gave the +25 corner 0.74 growth cover against the open wall's 0.59: hazard ratio 1.52).
+                            # Driven-rain catch ratio 1.45 at a top corner, 3-6x mid-height (evidence §2.3, [S 16a]);
+                            # drains and copings untended (Galway: thickest growth under broken gutters, [S 18]).
+                            # It comes in as 1 - exp(-V / 3 years) [C]: blocked outlets and failed coping joints within
+                            # a few seasons of vacancy
+# round N (looks, the user on the round-N renders: the corner growth read as an airbrushed blob, the parapet as one even
+# strip, +25 as an orange-brown wash; "real growth arrives as colonies"). All V > 0 only, each continuous as V -> 0.
+VAC_COLONY = True           # the wide corner term no longer lifts the zone's class: the colonies keep the order q of the
+                            # wall's own wetness (nuclei, fronts: bio_arrival), and the extra wetness makes them arrive
+                            # and spread faster: covered once the wide wetness's class curve x (1 - exp(-years vacant /
+VAC_COL_TAU = 3.0           # this)) passes q. 3 years = B3's own onset [C]; cover then about B3's (F5 growth clause).
+                            # q in the zone: each cell's rank by its arrival time among the zone's cells near it, so the
+                            # cover follows the wide wetness's class curve while the shapes stay the fronts' (the
+                            # wall-wide class rank ran late in the corner: cover fell to 0.59; one rank over the whole
+                            # zone ran late under the slab: 0.80)
+VAC_ZA = 0.35              # inside the zone a colony is a crust: its opacity x (1 + 0.35 x the corner term's extra
+                            # wetness / 0.25), capped at the class ceiling BIO_AMAX [C] (the first tries read as a film)
+VAC_ZONE_W = 0.40          # cells where the corner term alone reaches W2 are in the zone even where the wall's own
+                            # wetness is as high (under the slab's drips): they too take the zone's order and curve
+VAC_RANK_M = 0.5           # the zone's order: arrival ranks among the zone's cells within about 0.5 m (Gaussian) [C]
+VAC_NUC = 0.30              # new nuclei in the zone after vacancy began: 0.30 x BIO_NUC's 90 x (Ww^3 - Wb^3) per m2 (up
+                            # to ~14 per m2 in the very corner), born over the first 6 years [C]: many small colonies
+                            # beside the few large old ones
+VAC_PARAPET = (0.7, 1.0, 1.2, 0.45, 0.10, 1.5, 3.0, 5.0)   # the parapet face (0 to 0.7 m under the wall top, gone by
+                            # 1.0 m) grows in stretches: a 1-D field along the wall at 1.2 m scale is 'dry' on 45 % of the
+                            # length, where the colonies' order is divided by 0.10 (few, small colonies); full near the
+                            # ends (from 1.5 to 3.0 m: the corners stay densest), in with 1 - exp(-V / 5 years).
+                            # [C]: a coping drips where its joints failed and its fall is wrong, not along its whole
+                            # length (evidence §2.1, Galway [S 18]: thickest growth under broken gutters); the user asked
+                            # for growth on about 40-70 % of the parapet's length at +10
+VAC_ZONE_ST = 0.20         # young colonies in the corner zone start at stage 0.20 (dark yellow, ochre-olive) x the zone
+                            # weight and are not lightened as dry films: at +5 and +10 the first try read as a pale
+                            # yellow ring round the corner (the continuum's first-growth tint, M1) [C]; the fringe's
+                            # lightening applies to established growth only (biomass-years 1.5-4)
+VAC_BIO_SEAM = 0.35        # ... and a colony's depth also from its rank margin 1 - q / cover (bio_arrival): within 0.35 of
+                            # the margin of where fronts met, merged colonies keep greener, yellower seams and dark cores
+VAC_BIO_COL = (5.0, 0.62, 0.40, 0.30, 0.03, 0.10, 0.08, 0.55, 0.55)
+                            # colour inside the colonies while vacant, in with 1 - exp(-V / 5 years) [C]: the stage
+                            # (BIO_RAMP continuum) capped per family, green 0.62 (dark green), yellow 0.40 (olive), the
+                            # rusty family uncapped; a patch's fringe (its first 3 cm: depth by a 3 cm blur of the cover)
+                            # 0.30 of a stage younger (greener, yellower; over 5 cm it read as a light haze); a 0.10 stage jitter at 8 cm (no flat hue);
+                            # wet cores (wetness 0.55-0.85, deep in the patch) toward black-green, G4 x 0.55, by up to
+                            # 0.55 (research: black-green wet cores, greener and yellower fringes; the user's brief)
+VAC_FOOT = (0.95, 3.5, 0.30, 0.70, 6.0, 0.13, 8.0, 0.60, 0.8, 0.25, 0.12, 0.4)
+VAC_FOOT_TV = (0.6, 0.45, 2.2, 3.0)    # the onset varies: tau x clip(exp(0.6 n), 0.45, 2.2), n a 3 m field along each storey
+                            # round N p2 (growth, rule G7): while vacant the feet of inside corners and recess faces wet
+                            # (vac_foot): (peak, corner gain, corner reach Lc m, corner height Lh m, recess gain, recess
+                            # height Lr m, onset tau years, along-wall amplitude, its scale m, ragged amplitude, its scale
+                            # m, the recess term's run-out past the recess edge m). Wetness = o x (1 - exp(-V / tau)) x
+                            # peak x clip(max(gain_c exp(-r), gain_r exp(-h / Lr))), r = sqrt((d / Lc)^2 + (h / Lh)^2)
+                            # (d from the corner line, h above the floor line below); the recess height x k = exp(0.60
+                            # softplus(n1) + 0.25 n2): tongues reaching up where the 0.8 m field is high, never far under
+                            # the mean, a ragged 12 cm edge; the corner's reaches x exp(0.25 n2) only (with the tongues
+                            # its wet zone ran up a whole storey). On a north face the corner W3 (>= 0.70) to r 1.56 (0.47
+                            # m out, 1.1 m up), W2 (>= 0.40) to r 2.1; a recess face W3 to 0.27 m above its floor line, W2
+                            # to 0.34 m, x k (k >= 1; 1.23 at the field's mean, 1.9 one sigma up). It joins the
+                            # corner zone of bio_arrival (colonies, local rank, new nuclei), so the growth is dense at the
+                            # foot and breaks up upward and outward. Sources: decayed-facade-evidence.md 2.1 (Galway [S 18]:
+                            # thickest where drainage
+                            # was poor; Kyoto [S 16c]: growth follows running water), 2.2 ([C] Decayed: runoff paths and
+                            # the splash zone 70-95 % covered); decayed-preset-evaluation.md 1.4 (W2-W3 at their ceilings);
+                            # weathering-organic-growth.md 1.1 (cushions where salts, soil and dirt have collected [S 10]).
+                            # Peak, gain and reaches [C] (set so the G7 zone reaches its research cover at +25). The onset
+                            # is 8 years x 0.45-2.2 from foot to foot (VAC_FOOT_TV) [C] (lead's correction: debris and soil
+                            # at a foot build up over a decade and not everywhere at once; with B3's 3 years every foot was
+                            # 80-90 % covered at +5 and +10, four times the open wall's hazard, and read as the same smooth
+                            # mat on every storey). The along-wall field and the tongues' amplitude (x 0.4-1.6, a 3 m
+                            # field) are drawn per storey (one field for the whole wall repeated the shape)
+VAC_DRY_ST = (1.5, 0.25, 0.45, 5.0, 0.5, 0.6)
+                            # round N p2 (growth, rule M1): while vacant a film on dry wall (wetness under 0.45, fully
+                            # under 0.25: the shaded and sunny open wall) stops darkening with age: the biomass-years
+                            # that set its colour stage approach a ceiling, Am -> c (1 - exp(-Am / c)), c = 1.5 (stage
+                            # about 0.12 before jitter: between the first yellow tint and ochre-olive, then the dry film's
+                            # lightening), in with 1 - exp(-V / 5 years) (as VAC_BIO_COL), not in the vacant wet zones;
+                            # x 0.5 on the rusty family (Trentepohlia's pigment is stable when dry: it keeps part of its
+                            # stage, and the red stage its share, I4); on south faces the mould greying (BIO_SOUTH_GREY)
+                            # of such a film x (1 - 0.6 x the same weight): a thin dry film stays a tint, the greying is
+                            # for the mould stages. Before this the open N wall's film ran to stage 1 by +25 (the green
+                            # family to its 0.62 cap, dark green; L* 54-58 under the dry lightening), so light growth
+                            # darkened without yellowing (M1 2.44 at +25; the growth alone over clean paint 1.7 per 0.1
+                            # D). Sources: weathering-organic-growth.md 1.2 (dry films grey-olive or yellow-grey; dry algae
+                            # 3-8 L* lighter, hue toward 90 deg), 1.3 (light growth is a hue shift, b* +4 per 0.1 D [S 1]),
+                            # 1.2 Trentepohlia ("dry: stays orange"); the user ("weaker growth should have a lighter green
+                            # or very dull or rusty yellow look"); BIO_AMAX's premise (biomass is limited by water). c and
+                            # the wetness edges [C]
 G7_K = 1.30                 # inside corners' excess in the soiling field (0.1-0.4 m strips), from E 10 (J12)
 G7_KD = 0.50                # J13: more from E 14 to 20 (Derelict 1.25-2.0x; it measured 1.13-1.14)
 G7_REC = 0.60               # J12: recess faces (0.3 m or more behind the nearest wall around): not rain-washed
@@ -1322,6 +1593,7 @@ def soiling_field(plane, F, cfg, E):
         corner_line = np.exp(-run / (0.05 * plane["ppm"]))        # dust in the ceiling corner
         shel = shel * (dt * (0.2 + 1.6 * near_soffit) + 0.8 * corner_line)
     exc = 0.25 * shel                                         # physical excess: shelter, tops, corners
+    sv = vac_sv(plane)                                        # round N p2 (dirt): decades vacant, V > 0 only
     W_ = sh[1]
     ut_mod = np.exp(0.7 * nz.fbm(sh, plane["ppm"], [5, 6, 7], F.key + ("utmod",), aniso=(0.5, 1.0)))
     ut_mod = (ut_mod / ut_mod.mean()) * F.acctex              # broken up along each edge, per storey
@@ -1331,11 +1603,16 @@ def soiling_field(plane, F, cfg, E):
         band_, corner_, icn_, f5_ = zone_terms(plane, E)
         g7_ = float(nz.smoothstep(8.0, 12.0, E))
         g7k = G7_K + G7_KD * float(nz.smoothstep(14.0, 20.0, E))
-        exc = exc + f5_ * (F5_K[0] * band_ + F5_K[1] * corner_) + g7_ * (g7k * icn_ + G7_REC * recess_of(plane))
+        g7r, f5k = G7_REC, F5_K
+        if sv > 0:                                            # round N p2 (dirt): the vacant years' deposit settles more
+            g7k, g7r = g7k * (1.0 + VAC_DZONE[0] * sv), g7r * (1.0 + VAC_DZONE[1] * sv)   # in inside corners, recesses
+            f5k = (F5_K[0] * (1.0 + VAC_DZONE5 * sv), F5_K[1] * (1.0 + VAC_DZONE5 * sv))   # and under the top
+        exc = exc + f5_ * (f5k[0] * band_ + f5k[1] * corner_) + g7_ * (g7k * icn_ + g7r * recess_of(plane))
         if F6_ON:                                             # round L: the top-end zone, wider than F5's corner
             exc = exc + float(nz.smoothstep(F6_E[0], F6_E[1], E)) * F6_K * top_end_zone(plane)
     if XING_SOIL > 0 and E > 14.0:
-        exc = exc + XING_SOIL * float(nz.smoothstep(14.0, 20.0, E)) * xing_field(plane)
+        xs_ = XING_SOIL * (1.0 + VAC_DZONE[2] * sv) if sv > 0 else XING_SOIL   # round N p2 (dirt)
+        exc = exc + xs_ * float(nz.smoothstep(14.0, 20.0, E)) * xing_field(plane)
     phys = 0.70 + 0.50 * exc                                  # half as tone, half as deposits
     phys = phys * plane.get("lee", 1.0) * (1.0 - 0.55 * plane.get("washed", np.zeros(sh)))
     phys = phys * (HGT_RAIN[0] + HGT_RAIN[1] * F.hgt ** HGT_RAIN[2]) * F.ends   # driven rain: the top storeys get more
@@ -1352,7 +1629,8 @@ def soiling_field(plane, F, cfg, E):
         mac = mac * (1.0 - wf_) + np.maximum(mac, 1.0) * wf_
         reach, ftex, fspk, fg = foot_splash(plane, F, sh, E)
         footw = np.exp(-np.clip(hf, 0.0, None) / reach)          # the splash zone: 1 at the foot, fading up
-        mac = mac * (1.0 + FOOT_SPLASH * footw)                   # splash and soil at the foot (F3), ragged reach
+        fs_ = FOOT_SPLASH * (1.0 + VAC_DZONE[3] * sv) if sv > 0 else FOOT_SPLASH   # round N p2 (dirt)
+        mac = mac * (1.0 + fs_ * footw)                           # splash and soil at the foot (F3), ragged reach
     if ZONE_ON and F6_ON and F6_FLOOR:                        # L3: the top-end zone is never cleaner than the wall (a light
         tz = float(nz.smoothstep(F6_E[0], F6_E[1], E)) * np.clip(top_end_zone(plane) / np.exp(-1.0), 0.0, 1.0)
         mac = mac * (1.0 - tz) + np.maximum(mac, 1.0) * tz      # macro patch there read as a clean corner)
@@ -1367,13 +1645,21 @@ def soiling_field(plane, F, cfg, E):
     tn = tone / max(float(tone[m].mean()), 1e-6)
     lg = light_grain(E)
     kg = 0.20 * np.clip(tn, 0.2, 5.0) ** -0.4 * lg            # dust grain: a light film is grainy (B3)
+    wv_ = wp_ = None
+    if sv > 0:                                                # round N p2 (dirt): on the open wall the fine marks merge
+        zz_ = np.clip(exc / VAC_MERGE[2], 0.0, 1.0)           # (evidence §1.3 [S 13]); the zones keep theirs
+        if footw is not None:
+            zz_ = np.maximum(zz_, footw)
+        wv_ = 1.0 - VAC_MERGE[1] * sv * (1.0 - zz_)
+        wp_ = 1.0 - VAC_MERGE[0] * sv * (1.0 - zz_)
+        kg = kg * wv_
     # the material's response: coat strength and laps, a thin coat chalks and holds more dirt,
     # the joints hold dirt (grooves and the lip below)
     F.matresp = ((1.0 + 0.35 * (mat - 1.0)) * (1.0 + 0.06 * F.zc) * (1.0 + 1.6 * F.jd)).astype(F32)
     mc = 1.0 + 0.35 * (mat - 1.0)
     F.matcoat = (mc / max(float(mc[plane["mask"]].mean()), 1e-6)).astype(F32)   # the coat's own response, mean 1
     coat = (1.0 + 0.35 * (mat - 1.0)) * (1.0 + 0.06 * F.zc)
-    tone = tone * (1.0 + kg * (F.grain - 1.0)) * coat ** lg * (1.0 + 1.6 * F.jd)   # grain, coat (stronger on a light film), joints
+    tone = tone * (1.0 + kg * (F.grain - 1.0)) * coat ** (lg if wv_ is None else lg * wv_) * (1.0 + 1.6 * F.jd)   # grain, coat (stronger on a light film), joints
     zm = (1.0 + 0.35 * (mat - 1.0)) * (1.0 + 0.06 * F.zc)
     zm = np.clip((zm - float(zm[m].mean())) / max(float(zm[m].std()), 1e-6), -2.5, 2.5)
     # water pattern, contrast solved (k); deposits follow the coat (rough or thin coat holds more)
@@ -1389,6 +1675,14 @@ def soiling_field(plane, F, cfg, E):
     ck = Cc ** 1.2 * tl ** CK_TL_EXP                            # pattern strongest where the causes are and
     ck = ck / max(float(ck[m].mean()), 1e-6)                    # where the load is: dirtier, more varied
     ck = CK_FLOOR + (1.0 - CK_FLOOR) * ck                       # fainter where causes are weak, never gone
+    if wp_ is not None:                                         # round N p2 (dirt): the pattern's strength moves to the zones
+        mex_ = VAC_CKMAC * sv                                 # the large unmodelled causes act above the splash zone
+        if footw is not None:                                 # (the foot has its own cause, F3)
+            mex_ = mex_ * (1.0 - footw)
+        mm_ = np.log(np.maximum(F.macro ** mex_ * wp_, 1e-6))   # and the large causes' (macro); its range
+        mm_ = np.exp(np.where(mm_ > 0, VAC_CKLIM[0] * np.tanh(mm_ / VAC_CKLIM[0]),   # limited to exp(VAC_CKLIM[0]) above
+                              VAC_CKLIM[1] * np.tanh(mm_ / VAC_CKLIM[1])))   # (no blotches), exp(-[1]) below; mean kept
+        ck = ck * mm_ / max(float(mm_[m].mean()), 1e-6)
     dev = patt - 1.0
     dev = np.where(dev > 0, dev * F.acctex ** ACC_GAMMA * F.matcoat ** MAT_DEP, dev)   # deposits: grainy, and they follow the coat (B2, J2)
     return (tone * m).astype(F32), (dev * m).astype(F32), (ck * m).astype(F32)
@@ -1534,6 +1828,9 @@ EDGE_K = 1.3                # edge band contrast factor (N1 inside its band)
 EDGE_G = 1.27                # above 0.25: the edge band's continuity x this a step of 0.25 (L1)
 EDGE_P = 1.10                # above 0.25: the band's contrast x this a step (L2); 0 keeps the flat contrast
 CH_CAP = 7.5                # the longest ordinary channel (m): a few storeys; only the main path runs the height
+VAC_LINES = True            # round N (B4): the streak extent added by vacant years goes to the vertical lines (rule H6:
+VAC_LINE_M = 0.3            # >= 40 % of the streak area within 0.3 m of a vertical joint, bay division or wall end)
+VAC_CH_GAP = 1.0            # the added channels (on the lines only) at least this far from any other channel (m)
 EST_SHARE = (0.02, 0.03)    # share of runs that are established (0.8 m up): a0 + a1 x amount
 DARK_K = (3.0, 4.0)         # the darker runs: opacity factor range (H5)
 CK_FLOOR = 0.45             # the film pattern's strength where causes are weakest (B2)
@@ -1611,6 +1908,7 @@ def bio_wetness(plane, F, stains=None, streaks=None, chips=None, key=("bw",)):
         w = np.maximum(w, (wf * o).astype(F32))
     run = np.zeros((H, W_), F32)
     wet = np.zeros((H, W_), F32)
+    wvac_ = None                                         # round N (looks): the vacant corner term, kept apart
     if stains is not None:
         wet = np.maximum(wet, nz.smoothstep(0.03, 0.25, stains).astype(F32))
     if streaks is not None:
@@ -1649,6 +1947,24 @@ def bio_wetness(plane, F, stains=None, streaks=None, chips=None, key=("bw",)):
             z3 = F5_WET * f5_ * np.clip(corner_ * 1.6, 0, 1)
             w = np.maximum(w, (o * z3).astype(F32))
             zw = np.maximum(zw, z3)
+            V_ = float(plane.get("_V", 0.0) or 0.0)
+            if VAC_CORNER is not None and V_ > 0:        # round N (B3): vacant, the top corners wet wider
+                L_, tau_ = VAC_CORNER[:2]
+                pk_, gn_ = (VAC_CORNER[2], VAC_CORNER[3]) if len(VAC_CORNER) > 3 else (F5_WET, 1.6)
+                s_ = 1.0 - np.exp(-V_ / tau_)
+                wide = np.where(dtop_ >= 0, np.exp(-np.clip(dtop_, 0, None) / L_) * np.exp(-dend_ / L_), 0.0)
+                z3w = pk_ * f5_ * np.clip(wide * gn_, 0, 1)
+                wvac_ = (o * (z3 + s_ * np.maximum(z3w - z3, 0.0))).astype(F32)
+                if not VAC_COLONY:
+                    w = np.maximum(w, wvac_)
+                    wvac_ = None
+        Vf_ = float(plane.get("_V", 0.0) or 0.0)
+        if VAC_FOOT is not None and Vf_ > 0:             # round N p2 (growth): vacant, the feet of inside corners and
+            wft_ = vac_foot(plane, Vf_, key, o)          # recesses collect water and debris (G7)
+            if VAC_COLONY:
+                wvac_ = wft_ if wvac_ is None else np.maximum(wvac_, wft_)
+            else:
+                w = np.maximum(w, wft_)
         plane["_zone_wet"] = np.clip(zw / 0.88, 0, 1).astype(F32)     # J14: for the growth stage (M2)
     w = np.maximum(w, (o * 0.62 * np.sqrt(np.clip(F.jwet, 0, 1))).astype(F32))
     for (cy, cx) in joint_crossings(plane):              # where two joints cross the wall is wettest
@@ -1656,7 +1972,130 @@ def bio_wetness(plane, F, stains=None, streaks=None, chips=None, key=("bw",)):
         w[ya:yb, xa:xb] = np.maximum(w[ya:yb, xa:xb], 0.85 * o)
     if chips is not None:
         w = np.maximum(w, (0.55 * o * nz.smoothstep(0.2, 0.6, chips)).astype(F32))
+    if wvac_ is not None:                                # round N (looks): the same wetness map as B3 (max commutes);
+        plane["_bio_wb"] = (np.clip(w, 0, 1) * mask).astype(F32)   # the map without the wide corner term, for the
+        plane["_bio_wvac"] = (np.clip(wvac_, 0, 1) * mask).astype(F32)   # colonies' order (bio_arrival)
+        w = np.maximum(w, wvac_)
     return (np.clip(w, 0, 1) * mask).astype(F32), (run * mask).astype(F32)
+
+
+def vac_foot(plane, V, key, o):
+    """Round N p2 (growth): the wetness the vacant years add at the feet of inside corners and recesses (H, W): water
+    and debris collect where an inside corner meets the floor line below it and along a recess face's floor line.
+    Corner: peak x clip(gain x exp(-r)), r = sqrt((d / Lc)^2 + (h / Lh)^2) (d m from the corner line in the row, h m
+    above the floor line below); recess faces: exp(-h / Lr). The recess height varies along the wall (a 1-D field:
+    the puddle's and the heap's reach, tongues up) and both in a 2-D field (ragged upper and outer edge). x o and
+    1 - exp(-V / tau): continuous as V -> 0 (it then sits under the wall's own wetness). The recess term runs out over
+    about tm m along the face past the recess's edge (a blurred recess mask on the same face), not at a straight line."""
+    pk, gc, Lc, Lh, gr, Lr, tau, a1, s1, a2, s2, tm = VAC_FOOT
+    mask, ppm = plane["mask"], plane["ppm"]
+    H, W_ = mask.shape
+    dtop, dend, ic_d, rb_up = plane_zones(plane)
+    fl = sorted(set([int(r) for r in (plane.get("floor_rows") or [])] + [int(plane.get("ground_row") or H - 1)]))
+    nxt = np.full(H, -1)
+    bi_ = np.zeros(H, np.int64)                                     # the storey (the band above each floor line)
+    j_ = 0
+    for y in range(H):
+        while j_ < len(fl) and fl[j_] < y:
+            j_ += 1
+        nxt[y] = fl[j_] if j_ < len(fl) else -1
+        bi_[y] = j_
+    h = np.where(nxt >= 0, (nxt - np.arange(H)) / ppm, 1e3)[:, None]
+    n1 = np.zeros((H, W_))                                           # the reach along the wall, per storey (one
+    am_ = np.zeros((H, W_))                                          # field for the wall repeated every storey)
+    tv_ = np.ones((H, W_))
+    rq_ = np.ones((H, W_))
+    for b_ in np.unique(bi_):
+        rows_b = bi_ == b_
+        n1[rows_b] = nz.gfield((8, W_), s1 * ppm, tuple(key) + ("bvft1", int(b_)))[4][None, :]
+        n3 = nz.gfield((8, W_), 3.0 * ppm, tuple(key) + ("bvft3", int(b_)))[4][None, :]
+        am_[rows_b] = 0.4 + 1.2 / (1.0 + np.exp(-1.5 * n3))         # the tongues' amplitude x 0.4-1.6 over ~3 m
+        n4 = nz.gfield((8, W_), VAC_FOOT_TV[3] * ppm, tuple(key) + ("bvft4", int(b_)))[4][None, :]
+        tv_[rows_b] = np.clip(np.exp(VAC_FOOT_TV[0] * n4), VAC_FOOT_TV[1], VAC_FOOT_TV[2])   # this foot's clock
+        n6 = nz.gfield((8, W_), 3.0 * ppm, tuple(key) + ("bvft6", int(b_)))[4][None, :]
+        rq_[rows_b] = np.exp(np.clip(0.7 * n6, -0.9, 1.1))           # the run-out's exponent (short to long)
+    n2 = nz.gfield((H, W_), s2 * ppm, tuple(key) + ("bvft2",))                 # its ragged edge
+    k_ = np.exp(a1 * am_ * 0.5 * np.log1p(np.exp(2.0 * n1)) + a2 * n2)   # the reach: tongues up (softplus), never far under
+    d_ = np.where(ic_d < 1e2, ic_d, 1e3)
+    kc_ = np.exp(a2 * n2)                                            # the corner: its ragged edge only (the tongues
+    r_ = np.sqrt((d_ / (Lc * kc_)) ** 2 + (h / (Lh * kc_)) ** 2)     # ran its wet zone up a whole storey)
+    zc = gc * np.exp(-np.minimum(r_, 50.0))
+    rh = (recess_of(plane) > 0.5) & mask                            # as plane_zones' recess faces, and the thin
+    if plane.get("depth") is not None:                               # ones that the soft weight dilutes (unblurred)
+        dd_ = np.nan_to_num(np.asarray(plane["depth"], np.float64), nan=1e3, posinf=1e3)
+        fr_ = np.where(mask, dd_, np.inf)
+        s_k = 1
+        while s_k <= int(1.5 * ppm):
+            fr_ = np.minimum(fr_, np.minimum(np.roll(fr_, s_k, 1), np.roll(fr_, -s_k, 1)))
+            s_k *= 2
+        rh = rh | (mask & (dd_ - fr_ >= 0.3))
+    rh = rh.astype(np.float64)
+    zr = np.zeros((H, W_))
+    if rh.any():
+        rb_ = max(1, int(round((np.sqrt(4.0 * (tm * ppm) ** 2 + 1.0) - 1.0) / 2.0)))
+
+        def hblur(a_):                                               # along the rows only (a Gaussian of tm m)
+            for _ in range(3):
+                a_ = wm_._box1(a_, rb_, 1)
+            return a_
+        dep = plane.get("depth")
+        bh_ = hblur(rh)
+        n5 = nz.gfield((H, W_), 0.25 * ppm, tuple(key) + ("bvft5",))
+        t0_ = np.clip(2.0 * bh_, 0, 1)
+        tp = np.clip(t0_ ** rq_ * np.exp(0.9 * n5 * (1.0 - t0_)), 0, 1)   # 1 on the recess, to 0 about tm past
+                                                                     # its edge: the run-out's length x per storey and a
+                                                                     # lumpy 25 cm field (one smooth run-out drew the
+                                                                     # same slanted end on every storey)
+        if dep is not None:                                          # on the same face only (not round the corner)
+            dep = np.nan_to_num(np.asarray(dep, np.float64), nan=0.0, posinf=0.0, neginf=0.0)
+            dr = hblur(dep * rh) / np.maximum(bh_, 1e-6)
+            tp = np.where(rh > 0, 1.0, tp * (dep >= dr - 0.05))     # (not on a nearer face)
+        zr = gr * tp * np.exp(-np.clip(h, 0, 50.0) / (Lr * k_))
+    s_ = 1.0 - np.exp(-V / (tau * tv_))
+    return (o * s_ * pk * np.clip(np.maximum(zc, zr), 0, 1) * mask).astype(F32)
+
+
+def _local_rank(T, z, sig):
+    """Round N (looks): each cell's rank by T among the cells of z near it (a Gaussian of sig cells): the local CDF of
+    T at 31 of z's quantiles, interpolated. Computed per run of columns that hold z."""
+    out = np.zeros(T.shape, np.float64)
+    cols = np.flatnonzero(z.any(axis=0))
+    if cols.size == 0:
+        return out
+    runs = np.split(cols, np.flatnonzero(np.diff(cols) > 1) + 1)
+    pad = int(3 * sig) + 1
+    for rc in runs:
+        rows = np.flatnonzero(z[:, rc[0]:rc[-1] + 1].any(axis=1))
+        ya, yb = max(0, rows[0] - pad), min(T.shape[0], rows[-1] + pad + 1)
+        xa, xb = max(0, rc[0] - pad), min(T.shape[1], rc[-1] + pad + 1)
+        zz, TT = z[ya:yb, xa:xb], T[ya:yb, xa:xb]
+        taus = np.quantile(TT[zz], np.linspace(0.0, 1.0, 33)[1:-1])
+        den = np.maximum(wm_.gauss(zz.astype(np.float64), sig), 1e-6)
+        F = np.stack([np.zeros(zz.shape)] + [wm_.gauss(((TT < t_) & zz).astype(np.float64), sig) / den for t_ in taus]
+                     + [np.ones(zz.shape)])
+        tv = np.concatenate([[TT[zz].min() - 1e-6], taus, [TT[zz].max() + 1e-6]])
+        k = np.clip(np.searchsorted(tv, TT) - 1, 0, len(tv) - 2)
+        f_ = np.clip((TT - tv[k]) / np.maximum(tv[k + 1] - tv[k], 1e-9), 0, 1)
+        Fk = np.take_along_axis(F, k[None], 0)[0]
+        Fk1 = np.take_along_axis(F, (k + 1)[None], 0)[0]
+        out[ya:yb, xa:xb] = np.where(zz, np.clip(Fk + (Fk1 - Fk) * f_, 0, 1), out[ya:yb, xa:xb])
+    return out
+
+
+def vac_parapet(plane, V, key, f, h2, w2):
+    """Round N (looks): the divisor of the colonies' order on the parapet face (4 cm cells): 1 off the parapet, near
+    the ends and where the coping drips; down to VAC_PARAPET[4] on the dry stretches, in with years vacant."""
+    m0, m1, L_, dry_, lo_, e0, e1, tau_ = VAC_PARAPET
+    ppm = plane["ppm"]
+    dtop, dend, _, _ = plane_zones(plane)
+    dt = dtop[:h2 * f:f, :w2 * f:f].astype(np.float64)
+    de = dend[:h2 * f:f, :w2 * f:f].astype(np.float64)
+    n = nz.gfield((8, w2), L_ * ppm / f, tuple(key) + ("bpar",))[4]
+    thr = norm_ppf(dry_)
+    wet_ = lo_ + (1.0 - lo_) * nz.smoothstep(thr - 0.25, thr + 0.25, n)     # 1 where the coping drips
+    band = np.where(dt >= 0, nz.smoothstep(m1, m0, dt), 0.0) * nz.smoothstep(e0, e1, de)
+    s_ = 1.0 - np.exp(-V / tau_)
+    return np.maximum(1.0 - s_ * band * (1.0 - wet_[None, :]), 1e-3)
 
 
 def bio_arrival(plane, Wt, key):
@@ -1670,6 +2109,12 @@ def bio_arrival(plane, Wt, key):
     H, W_ = mask.shape
     f = 2                                              # 4 cm cells
     h2, w2 = H // f, W_ // f
+    Vb_ = float(plane.get("_V", 0.0) or 0.0)
+    Wv_ = None
+    if VAC_COLONY and Vb_ > 0 and plane.get("_bio_wb") is not None:   # round N (looks): the colonies' order comes
+        Wv_ = Wt[:h2 * f, :w2 * f].reshape(h2, f, w2, f).mean(axis=(1, 3)).astype(np.float64)   # from the wall's
+        Wc_ = plane["_bio_wvac"][:h2 * f, :w2 * f].reshape(h2, f, w2, f).mean(axis=(1, 3))   # the corner term
+        Wt = plane["_bio_wb"]                          # own wetness; the vacant corner term speeds them (below)
     Wd = Wt[:h2 * f, :w2 * f].reshape(h2, f, w2, f).mean(axis=(1, 3)).astype(np.float64)
     md = mask[:h2 * f, :w2 * f].reshape(h2, f, w2, f).mean(axis=(1, 3)) > 0.5
     cm = f / ppm
@@ -1692,6 +2137,7 @@ def bio_arrival(plane, Wt, key):
         Tf = T.ravel()
         np.minimum.at(Tf, pick, born)
         T = Tf.reshape(h2, w2)
+    Tseed_ = T.copy() if Wv_ is not None else None
     T = arrival_time(cost, T)
     cls = np.digitize(Wd, BIO_EDGES)
     Q = np.zeros((4, h2, w2))
@@ -1703,8 +2149,47 @@ def bio_arrival(plane, Wt, key):
     k0 = np.clip(np.floor(pos).astype(int), 0, 2)
     fr = pos - k0
     q = np.take_along_axis(Q, k0[None], 0)[0] * (1 - fr) + np.take_along_axis(Q, (k0 + 1)[None], 0)[0] * fr
+    pm_, mz_ = None, None
+    if Vb_ > 0 and VAC_PARAPET is not None:            # round N (looks): the parapet's growth in stretches
+        pm_ = vac_parapet(plane, Vb_, key, f, h2, w2)
+        q = q / pm_
     qq = np.clip(q / xm, 0, 1 - 1e-9)
     Tc = np.where(md & (q < xm), tl + tau * np.sqrt(-np.log(1.0 - qq)), 99.0)
+    if Wv_ is not None:                                # round N (looks): the vacant corner zone: colonies
+        z_ = md & ((Wv_ - Wd > 1e-4) | (Wc_ >= VAC_ZONE_W))   # the zone: where the corner term wets (or reaches W2)
+        if z_.any():
+            tv_ = float(plane.get("_bio_tv", 0.0))
+            _, tlw, tauw, xmw = _bio_params(Wv_[z_])
+            tg = tv_ + np.arange(0.0, 80.0, 0.1)[None, :]
+            Qw = (xmw[:, None] * (1.0 - np.exp(-(np.clip(tg - tlw[:, None], 0, None) / tauw[:, None]) ** 2))
+                  * (1.0 - np.exp(-(tg - tv_) / VAC_COL_TAU)))
+            Tz_ = T
+            if VAC_NUC > 0:                            # the wetter zone also gets new colonies after vacancy began
+                rz = nz.rng(*key, "bvnuc")
+                lam2 = VAC_NUC * BIO_NUC[1] * np.clip(Wv_ ** 3 - Wd ** 3, 0, None) * cm * cm * z_
+                n2_ = int(rz.poisson(float(lam2.sum())))
+                if n2_ > 0:
+                    pk2 = rz.choice(lam2.size, size=n2_, p=(lam2 / lam2.sum()).ravel())
+                    Ts2 = Tseed_.ravel().copy()
+                    np.minimum.at(Ts2, pk2, tv_ + 2.0 * VAC_COL_TAU * rz.random(n2_))
+                    Tz_ = arrival_time(cost, Ts2.reshape(h2, w2))
+            qz_ = _local_rank(Tz_, z_, VAC_RANK_M * ppm / f)[z_]   # the order: each cell's arrival rank among the
+                                                       # zone's cells within about 0.5 m (nuclei, fronts): uniform locally
+            if pm_ is not None:
+                qz_ = qz_ / pm_[z_]
+            ok_ = Qw > qz_[:, None]
+            Tz = np.where(ok_.any(axis=1), tg[0, np.argmax(ok_, axis=1)], 99.0)
+            Tc[z_] = np.minimum(Tc[z_], Tz)
+            mz_ = (z_, np.clip(1.0 - qz_ / np.maximum(Qw[:, min(Qw.shape[1] - 1, int(round(Vb_ / 0.1)))], 1e-6), 0, 1))
+    if Vb_ > 0 and VAC_BIO_COL is not None:           # round N (looks): each cell's margin inside its colony, 1 - q / the
+        t_ = float(plane.get("_bio_tv", 0.0)) + Vb_    # cover at this age: 1 at a nucleus, 0 where fronts meet or end
+        Qb_ = xm * (1.0 - np.exp(-(np.clip(t_ - tl, 0, None) / tau) ** 2))
+        marg = np.where(md, np.clip(1.0 - q / np.maximum(Qb_, 1e-6), 0, 1), 0.0)
+        if Wv_ is not None and mz_ is not None:
+            marg[mz_[0]] = np.maximum(marg[mz_[0]], mz_[1])
+        mg_ = np.zeros((H, W_), F32)
+        mg_[:h2 * f, :w2 * f] = np.repeat(np.repeat(marg, f, 0), f, 1)
+        plane["_bio_marg"] = mg_
     up = np.repeat(np.repeat(Tc, f, 0), f, 1)
     up = 0.25 * (up + np.roll(up, 1, 0) + np.roll(up, 1, 1) + np.roll(np.roll(up, 1, 0), 1, 1))
     tp = np.repeat(np.repeat(tau, f, 0), f, 1)
@@ -1734,6 +2219,9 @@ def layer_bio(plane, F, cfg, a, key, stains=None, streaks=None, chips=None):
     if a <= 0:
         return np.zeros((H, W_), F32), None, [], Wt
     t = bio_years(a)
+    Vb = float(plane.get("_V", 0.0) or 0.0)
+    if Vb > 0:                                          # round N (looks): growth years when the vacancy began
+        plane["_bio_tv"] = max(t - Vb, 0.0) if VAC_BIO_YEARS else t
     Tfull = bio_arrival(plane, Wt, key)
     A = np.clip(t + BIO_A0 - Tfull, 0, None)           # local age in years (faint for the first BIO_A0)
     ahead = (Tfull > t + BIO_A0 + 0.5) & (Tfull < t + BIO_A0 + 2.0)   # satellites: colonies ahead of a front
@@ -1754,9 +2242,13 @@ def layer_bio(plane, F, cfg, a, key, stains=None, streaks=None, chips=None):
     old = nz.smoothstep(BIO_DARK[0], BIO_DARK[1], Am) * wetter
     amax = np.interp(Wt, BIO_W, list(BIO_AMAX))   # biomass is limited by water: open wall stays a film
     alpha = (amax * (BIO_A[0] + BIO_A[1] * old) * rho * ((0.6 + 0.4 * mott) * (1 - old) + (0.9 + 0.1 * mott) * old) * mask).astype(F32)
+    if VAC_ZA > 0 and Vb > 0 and plane.get("_bio_wb") is not None:   # round N (looks): the corner zone's colonies
+        zv_ = np.clip((Wt - plane["_bio_wb"]) / 0.25, 0, 1) * (1.0 - np.exp(-Vb / VAC_COL_TAU))   # are dense crusts,
+        alpha = np.minimum(alpha * (1.0 + VAC_ZA * zv_), np.maximum(amax, alpha)).astype(F32)  # not a thin film
     if ZONE_ALPHA > 0 and "_zone_wet" in plane:             # J17: thick growth where water stands (M2)
         alpha = np.minimum(alpha * (1.0 + ZONE_ALPHA * plane["_zone_wet"]), np.maximum(amax, alpha)).astype(F32)
     # colour by age and family
+    dp_, zvc_ = None, 0.0                                # round N (looks): set below while vacant
     fam = nz.gfield((H, W_), 0.8 * ppm, key + ("bfam",))
     cls = plane.get("cls")
     conc = np.isin(cls, (4, 5)) if cls is not None else np.zeros((H, W_), bool)
@@ -1780,12 +2272,37 @@ def layer_bio(plane, F, cfg, a, key, stains=None, streaks=None, chips=None):
     yellow = yellow + (C_["Y3"] - yellow) * s1
     yellow = yellow + (C_["Y4"] - yellow) * s2
     col = np.where(rust[..., None], rusty, np.where(yel[..., None], yellow, green))
+    dry_v_ = None                                        # round N p2 (growth): the dry-film weight while vacant
     if BIO_CONTINUUM:
         jit = nz.gfield((H, W_), 0.6 * ppm, key + ("bstage",))
-        stage = np.clip(BIO_STAGE[0] + (1 - BIO_STAGE[0]) * nz.smoothstep(0.0, BIO_STAGE[1], Am) + BIO_STAGE[2] * jit
+        Ams_ = Am
+        if VAC_DRY_ST is not None and Vb > 0:            # round N p2 (growth, M1): on dry wall a film's biomass is
+            ac_, wd0_, wd1_, tau_, rk_, sg_ = VAC_DRY_ST  # limited by water: its stage saturates while vacant
+            dry_v_ = nz.smoothstep(wd1_, wd0_, Wt) * (1.0 - np.exp(-Vb / tau_))
+            if plane.get("_bio_wb") is not None:         # not in the vacant wet zones (their colonies are crusts)
+                dry_v_ = dry_v_ * (1.0 - np.clip((Wt - plane["_bio_wb"]) / 0.25, 0, 1) * (1.0 - np.exp(-Vb / VAC_COL_TAU)))
+            dw_ = dry_v_ * np.where(rust, rk_, 1.0)
+            Ams_ = Am + dw_ * (ac_ * (1.0 - np.exp(-Am / ac_)) - Am)
+        stage = np.clip(BIO_STAGE[0] + (1 - BIO_STAGE[0]) * nz.smoothstep(0.0, BIO_STAGE[1], Ams_) + BIO_STAGE[2] * jit
                         + ZONE_STAGE * plane.get("_zone_wet", 0.0) * (Am > 0), 0, 1)
+        dp_ = None
+        if VAC_BIO_COL is not None and Vb > 0 and plane.get("orient") != "S":   # round N (looks): colour inside the colonies
+            sc_ = 1.0 - np.exp(-Vb / VAC_BIO_COL[0])
+            cov_ = (alpha > 0.02).astype(F32)
+            dp_ = np.clip(2.0 * wm_.gauss(cov_, VAC_BIO_COL[4] * ppm) - 1.0, 0, 1) * cov_   # 0 at a patch's edge
+            if plane.get("_bio_marg") is not None:    # and where merged colonies' fronts met (their seams)
+                dp_ = np.minimum(dp_, np.clip(wm_.gauss(plane["_bio_marg"], 1.0) / VAC_BIO_SEAM, 0, 1))
+            cap_ = np.where(rust, 1.0, np.where(yel, VAC_BIO_COL[2], VAC_BIO_COL[1]))
+            zvc_ = (np.clip((Wt - plane["_bio_wb"]) / 0.25, 0, 1) * (1.0 - np.exp(-Vb / VAC_COL_TAU))
+                    if plane.get("_bio_wb") is not None else 0.0)       # the corner zone's weight
+            st2 = (np.minimum(stage, cap_) * (1.0 - VAC_BIO_COL[3] * (1.0 - dp_) * nz.smoothstep(1.5, 4.0, Am))
+                   + VAC_BIO_COL[5] * nz.gfield((H, W_), VAC_BIO_COL[6] * ppm, key + ("bvst",)))
+            st2 = np.maximum(st2, VAC_ZONE_ST * zvc_ * (Am > 0))   # young zone colonies: ochre-olive, not a pale tint
+            stage = stage + sc_ * (np.clip(st2, 0, 1) - stage)
         col = bio_ramp(stage)
     dry = (0.45 * nz.smoothstep(0.50, 0.20, Wt))[..., None]   # dry films stay lighter, hue toward yellow-olive
+    if dp_ is not None and plane.get("_bio_wb") is not None:   # round N (looks): the corner zone's colonies are wet
+        dry = dry * (1.0 - zvc_ if np.ndim(zvc_) == 0 else (1.0 - zvc_)[..., None])   # crusts, not dry films
     if BIO_DRY_FAM:                                      # toward 90 deg from either side: green stays green-yellow
         dcol = np.where(rust[..., None], np.array(COL["bio_dry_r"], F32), np.array(COL["bio_dry_g"], F32))
     else:
@@ -1802,10 +2319,17 @@ def layer_bio(plane, F, cfg, a, key, stains=None, streaks=None, chips=None):
     else:
         ink = (BIO_INK[0] * nz.smoothstep(BIO_INK[1], BIO_INK[2], Am) * nz.smoothstep(BIO_INK[3], BIO_INK[4], run))[..., None]
     col = col + (C_["Cy"] - col) * ink
+    if BIO_CONTINUUM and VAC_BIO_COL is not None and Vb > 0 and dp_ is not None:   # round N (looks): wet cores
+        core_ = (VAC_BIO_COL[8] * (1.0 - np.exp(-Vb / VAC_BIO_COL[0])) * nz.smoothstep(0.55, 0.85, Wt) * dp_ ** 2
+                 * nz.smoothstep(BIO_DARK[0], BIO_DARK[1], Am))[..., None]
+        col = col + (C_["G4"] * VAC_BIO_COL[7] - col) * core_
     if plane.get("orient") == "S":                     # moulds rather than green algae
         col = col + (C_["Fu"] - col) * (BIO_SOUTH_FU * s2)
         grey = col.mean(axis=-1, keepdims=True)
-        col = col + (grey - col) * BIO_SOUTH_GREY
+        if dry_v_ is not None and VAC_DRY_ST[5] > 0:     # round N p2 (growth, M1): a dry film on the sunny face keeps
+            col = col + (grey - col) * (BIO_SOUTH_GREY * (1.0 - VAC_DRY_ST[5] * dry_v_))[..., None]   # its tint
+        else:
+            col = col + (grey - col) * BIO_SOUTH_GREY
     return alpha, col.astype(F32), [], Wt
 
 
@@ -2511,6 +3035,12 @@ def layer_wear(plane, F, cfg, a, key):
     col = np.zeros((H, W, 3), F32)
     chalk = np.array(COL["edge_chalk"], F32)
     dirt = np.array(COL["edge_dirt"], F32)
+    sv = vac_sv(plane)
+    if sv > 0:                                                # round N p2 (dirt): an old deposit goes near neutral; its
+        import rust_flow as _rfl                              # luminance kept (the edge rows' delta L*, N1 / N5, unchanged)
+        old = np.array(_rfl.lab_to_lin(VAC_OLD_LAB), F32)
+        old = old * float(luminance(dirt) / max(float(luminance(old)), 1e-6))
+        dirt = (dirt + (old - dirt) * min(1.0, VAC_EDGE * sv)).astype(F32)
     lighter = tops                                            # chalked, rain-washed tops
     bots = bots | side                                        # side arrises catch run-off dirt (research 5.2)
     # opacity for a delta L*: lighter toward chalk (about 8 L* above pale paint, capped at +5 so a
@@ -2886,6 +3416,9 @@ def dirt_fields(plane, wet, key, E=0.0):
     shel = np.zeros(sh, F32) if shel is None else np.clip(np.asarray(shel, F32), 0, 1)
     out["fam_g"], out["fam_y"] = family_cells(plane, damp, shel, key, age)
     out["fam_age"] = age
+    sv = vac_sv(plane)
+    if sv > 0:                                            # round N p2 (dirt): the tint's levelling off (dirt_tint)
+        out["vac"] = sv
     return out
 
 
@@ -2928,8 +3461,9 @@ def dirt_patch(name, tf, col, amt=None):
     return (col * (1.0 - wg - wy)[..., None] + g * wg[..., None] + y * wy[..., None]).astype(F32)
 
 
-def dirt_tint(name, tf):
-    """Per-pixel tint (H, W, 3) for a dirt layer from the palette fields, or None."""
+def dirt_tint(name, tf, al=None):
+    """Per-pixel tint (H, W, 3) for a dirt layer from the palette fields, or None. al: the layer's opacity (round N
+    p2: with years vacant the warm, soot and damp tints level off as the film thickens)."""
     if tf is None or name not in DIRT_MIX:
         return None
     kw, ks, kg = DIRT_MIX[name]
@@ -2940,6 +3474,10 @@ def dirt_tint(name, tf):
     tot = ww + wsoot + wg
     sc = np.where(tot > 1.0, 1.0 / np.maximum(tot, 1e-6), 1.0)
     ww, wsoot, wg = ww * sc, wsoot * sc, wg * sc
+    sv = float(tf.get("vac", 0.0) or 0.0)
+    if sv > 0 and al is not None:                       # round N p2 (dirt): x 1 / (1 + c al), c = VAC_TINT sv: the
+        f_ = 1.0 / (1.0 + VAC_TINT * sv * np.asarray(al, F32))   # tint's share al f_ rises and levels off at 1 / c
+        ww, wsoot, wg = ww * f_, wsoot * f_, wg * f_
     wn = 1.0 - ww - wsoot - wg
     T = {k: np.array(v, F32) for k, v in DIRT_TINT.items()}
     return (wn[..., None] * T["neutral"] + ww[..., None] * T["warm"] + wsoot[..., None] * T["soot"]
@@ -2974,6 +3512,148 @@ PEEL_W_EXTRA = (("rails", 0.30), ("drip", 0.25))      # J6: below the rails, alo
 PEEL_BASE = 0.07            # J13: the open wall's score floor (was 0.10, channels 0.30: Worn's open wall held 27 %)
 PEEL_AMAX = ((0.0, 0.5), (0.27, 0.55), (0.45, 0.8), (0.55, 1.0))   # J19: the most of a 2 cm pixel that is flaked,
                             # by peel amount (Worn 0.27, Derelict 0.57): small separate flakes, then sheets
+
+# round N (B1, B6; analysis REPORT.md): with years vacant V > 0 a flake re-weathers with the years it has been open.
+# Its birth comes from the peel layer's own order (the score: a pixel flakes once the threshold for the amount at
+# coat year r passes it), the amount from the coat-years clock (PEEL_COAT_R/A). Exposure counts only vacant years,
+# x = min(R - r_birth, V): the accepted presets' flakes (V = 0) keep their calibrated look (PEEL_DIRT, PEEL_DIRT_A)
+# and the change is continuous as V -> 0. The flake's share of the wall's layers is a bounded exponential,
+# G(x) = (1 - exp(-x / tau)) / (1 - exp(-E / tau)): the wall itself took the soiling clock E to collect its dirt
+# at the same rate, so a flake open as long as the wall carries all of it. tau: research decayed-facade-evidence.md
+# §1.2 (calc from [S 4]): e-folding about 2 years at kerbside soot, 4 at 4-5 ug/m3 black carbon, 20-27 at 1 ug/m3.
+# The generator's open wall sits at the clean-air ceiling (D 0.44 at Decayed, Key answer 2), so the clean-air end.
+FLAKE_REW = True
+FLAKE_TAU = 20.0            # years (clean air, 1 ug/m3: 20-27; the low end)
+FLAKE_TAU_A = 5.0           # round N p2 (P3 type a): the exposed older coat's own e-folding (years). A chalked, friable old
+                            # coat takes up the wall's deposits faster than dense concrete or the sound top coat (matresp:
+                            # a thin coat chalks and holds more dirt; FRP_WASH: the more chalking, the more stain sticks);
+                            # evidence 1.2: 2 y kerbside, 4 y at 4-5 ug/m3, 20-27 y at 1. 5 y [C]: 4x the wall's uptake
+                            # (9 y left P3's type a 9.5-9.6 L* over the paint at +5 / +25). None: one clock (tau 20)
+FLAKE_AGE_DT = 2.5          # coat years per step of the flakes' birth history
+# round N (looks; the user: old flakes went flat grey, rust over bare concrete read pink and blotchy). V > 0 only (the
+# re-weathering path), continuous as V -> 0 (each rides on the flake's share g, 0 at V = 0).
+FLAKE_TEX = (2.5, 0.15, 0.8, 0.6)   # the old flake's layers sit IN the concrete's detail: (layers over the flat substrate)
+                            # x the detail, its contrast x (1 + 2.5 x the deposits' share (1 - T) x g): pits and paste darker,
+                            # stones lighter; floored at 0.15 [C]. At 50 px/m (no detail) the colour is B1's.
+                            # [2] the worn paste shows the fracture tile's sand and stones by 0.8 x g (type b); [3] the
+                            # voids (the tile's cavity) x (1 - 0.6 cav (1 - T) g): dirt in the pits [C]
+FLAKE_SOAK = ((40.0, 11.0, 17.0), 2.0, 3.0)   # a rust run on old concrete soaks in: the flake under it x (1 + (K - 1)
+                            # s), K = this L*a*b* (L* 40, hue 57, C* 20) over the concrete's colour, s = 2.0 x the run's
+                            # opacity (most at the head, fading down); on an old flake (concrete or the older coat, K over
+                            # its own substrate) it replaces the run's orange film (pink over a light grey). It soaks on its own clock, g_r = 1 - (1 - g)^3: runoff marks a
+                            # new surface within a few wet seasons [C]; research §4 [C]: old heads L* 30-45, hue 45-60
+FLAKE_MOTT = (0.14, 0.06, 0.22, 2.5)   # damp patches and run-off on the old concrete: x (1 + 0.14 n), n = 0.55 x a 6 cm
+                            # field + 0.85 x a 22 cm field stretched 2.5x down the wall (5-30 cm), x g, type b only [C]
+
+
+def flake_rew_g(score, mask, soft, a, alpha, R, V, E, taus=None):
+    """Round N (B1): each flaked pixel's mean re-weathering share g (0 fresh .. 1 the wall's full layers), the
+    alpha-weighted mean of G(x) over the parts of the pixel that flaked at each coat year between R - V and R.
+    The amount at coat year r is a x A(r) / A(R) (A: PEEL_COAT_A over PEEL_COAT_R), its threshold found on the
+    final score as layer_peeling finds it. taus: a tuple of e-foldings -> a list of maps, one per tau, from the
+    one birth history (round N p2: type a's own clock); None -> one map at FLAKE_TAU."""
+    if taus is not None:
+        return _flake_rew_g(score, mask, soft, a, alpha, R, V, E, taus)
+    return _flake_rew_g(score, mask, soft, a, alpha, R, V, E, (FLAKE_TAU,))[0]
+
+
+def _flake_rew_g(score, mask, soft, a, alpha, R, V, E, taus):
+    sm = score[mask]
+    tab_r, tab_a = list(PEEL_COAT_R), list(PEEL_COAT_A)
+    A_R = float(np.interp(R, tab_r, tab_a))
+    xs_, ys_ = [p_[0] for p_ in PEEL_AREA], [np.log(p_[1]) for p_ in PEEL_AREA]
+
+    def alpha_at(r):
+        a_r = a * float(np.interp(r, tab_r, tab_a)) / A_R if A_R > 0 else a
+        if a_r <= 0:
+            return np.zeros_like(alpha)
+        share = float(np.exp(np.interp(a_r, xs_, ys_))) if a_r >= xs_[0] else PEEL_AREA[0][1] * a_r / xs_[0]
+        acap = float(np.interp(a_r, [p_[0] for p_ in PEEL_AMAX], [p_[1] for p_ in PEEL_AMAX]))
+        lo, hi = float(sm.min()) - 3 * soft, float(sm.max()) + 3 * soft
+        for _ in range(48):
+            thr = 0.5 * (lo + hi)
+            if float(np.clip((sm - thr) / (2 * soft) + 0.5, 0, acap).mean()) > share:
+                lo = thr
+            else:
+                hi = thr
+        return (np.clip((score - thr) / (2 * soft) + 0.5, 0, acap) * mask).astype(F32)
+
+    def G(x, tau):
+        return float((1.0 - np.exp(-x / tau)) / (1.0 - np.exp(-max(E, x, 1e-6) / tau)))
+
+    n = max(1, int(np.ceil(V / FLAKE_AGE_DT)))
+    rs = np.linspace(R - V, R, n + 1)
+    al = [alpha_at(r) for r in rs[:-1]] + [np.asarray(alpha, F32)]
+    for k in range(n - 1, -1, -1):                       # a flake stays open: the history never shrinks
+        al[k] = np.minimum(al[k], al[k + 1])
+    out = []
+    for tau in taus:
+        num = al[0] * G(V, tau)
+        for k in range(1, n + 1):
+            num = num + (al[k] - al[k - 1]) * G(R - 0.5 * (rs[k - 1] + rs[k]), tau)
+        out.append(np.where(alpha > 0, num / np.maximum(alpha, 1e-6), 0.0).clip(0, 1).astype(F32))
+    return out
+
+
+def flake_colour(wb, ratio, tone, ref_lum, cm=None, grain=None, rew=None):
+    """Round N (B6): the flake colour of both stages (the 50 px/m composite and wx_hires' replay), used when V > 0.
+    wb: type-b weight (H, W) (a share at 50 px/m, 0 or 1 per fine pixel); ratio: the wall's dirt ratio per channel
+    (layers over clean, clipped 0.3-1.15) (H, W, 3); tone (H, W): the concrete's tone per flake area; ref_lum: the
+    clean paint's luminance (J18: a flake is never lighter than it). cm: the concrete's detail (H, W, 3), mean 1 per
+    2 cm cell; grain: the older coat's grain (H, W, 1). rew = (g, A_now, P, T): re-weathering (B1): the wall's
+    layers over the flake (A_now the composite so far, P the paint they were laid on, T the share of P they let
+    through; their sum over the flake is A_now + (flake - P) T), taken by the share g. With cm, grain, rew None
+    this is the 50 px/m formula of rounds J-M (layer_peeling's colour times ratio ** pw, J18's cap)."""
+    import rust_flow as _rfl
+    wb = np.asarray(wb, F32)
+    wb3 = wb[..., None]
+    conc = np.array(_rfl.lab_to_lin(PEEL_CONC_LAB), F32) * np.array(PEEL_WARM, F32)
+    oldc = np.array(COL["old_coat"], F32)
+    sa = oldc[None, None, :] if grain is None else oldc[None, None, :] * grain
+    sb = conc[None, None, :] if cm is None else conc[None, None, :] * cm
+    tone_ = 1.0 + (np.asarray(tone, F32) - 1.0) * wb
+    sub = ((sa * (1.0 - wb3) + sb * wb3) * tone_[..., None]).astype(F32)
+    pw = (PEEL_DIRT_A + (PEEL_DIRT - PEEL_DIRT_A) * wb)[..., None]
+    c = (sub * np.asarray(ratio, F32) ** pw).astype(F32)
+    if rew is not None:
+        g, A_now, P, T = rew[:4]
+        ex = rew[4] if len(rew) > 4 and rew[4] is not None else {}
+        T3_ = np.asarray(T, F32)[..., None]
+        g3 = np.clip(np.asarray(g, F32), 0, 1)[..., None]
+        tx_ = cm is not None or grain is not None
+        sub0 = ((oldc[None, None, :] * (1.0 - wb3) + conc[None, None, :] * wb3) * tone_[..., None]).astype(F32)
+        if FLAKE_TEX is None or not tx_:
+            texf = 1.0
+            full = A_now + (sub - P) * T3_
+        else:                                          # round N (looks): the old flake keeps its texture and holds
+            tex = sub / np.maximum(sub0, 1e-4)         # the dirt in it: the layers over the flat substrate, times the
+            agg = ex.get("agg")                        # detail; the paste wears off old concrete: its sand and stones
+            if agg is not None:                        # show (the fracture tile, mean 1 per cell) by g; its voids hold
+                tex = tex * (1.0 + (np.asarray(agg, F32) - 1.0) * (FLAKE_TEX[2] * g3 * wb3))   # dirt
+            gam = 1.0 + FLAKE_TEX[0] * (1.0 - T3_) * g3  # contrast with the deposits: pits, paste darker, stones lighter
+            texf = np.clip(1.0 + gam * (tex - 1.0), FLAKE_TEX[1], None)
+            cav = ex.get("cav")
+            if cav is not None:
+                texf = texf * (1.0 - FLAKE_TEX[3] * np.asarray(cav, F32)[..., None] * (1.0 - T3_) * g3 * wb3)
+            full = (A_now + (sub0 - P) * T3_) * texf
+        soak = ex.get("soak")
+        if soak is not None and FLAKE_SOAK is not None:   # round N (looks): a rust run soaks into the old flake
+            a_r, A_pre, T_pre, A_post = soak
+            src_ = sub if not tx_ else sub0
+            f_pre = (A_pre + (src_ - P) * np.asarray(T_pre, F32)[..., None]) * texf
+            K = np.array(_rfl.lab_to_lin(FLAKE_SOAK[0]), F32)[None, None, :] / np.maximum(sub0, 1e-4)
+            s_ = np.clip(np.asarray(a_r, F32) * FLAKE_SOAK[1], 0, 1)[..., None]
+            nr_ = f_pre + (A_now - A_post)                 # the flake without the run (the later layers kept)
+            full_s = f_pre * (1.0 + (np.clip(K, 0.02, 1.5) - 1.0) * s_) + (A_now - A_post)
+            g_r = 1.0 - (1.0 - g3) ** FLAKE_SOAK[2]       # on a flake the run is the soak, not a film
+            c = c + (nr_ - c) * g3 + (full_s - nr_) * g_r
+        else:
+            c = c + (full - c) * g3
+        mt_ = ex.get("mott")
+        if mt_ is not None:                            # round N (looks): damp patches and run-off on old concrete
+            c = c * (1.0 + (np.asarray(mt_, F32)[..., None] - 1.0) * g3 * wb3)
+    Yc = luminance(c)
+    return np.where((Yc > ref_lum)[..., None], c * (ref_lum / np.maximum(Yc, 1e-6))[..., None], c).astype(F32)
 
 
 # round K: patterns tied to surfaces (the user, round J: the balcony front and the wall 1-2 m behind it shared one
@@ -3166,7 +3846,21 @@ def layer_peeling(plane, F, cfg, a, key, cracks=None, effl=None):
     tone_ = 1.0 + (tone - 1.0) * wb                          # J16: the older coat keeps its clean body (no 0.95)
     col = ((oldc[None, None, :] * (1.0 - wb[..., None]) + conc[None, None, :] * wb[..., None]) * tone_[..., None]).astype(F32)
     plane["_peel_conc"] = wb.astype(F32)
-    halo = (np.clip(wm_.gauss(alpha, PEEL_HALO_M * ppm) * 4.0, 0, 1) * (1.0 - alpha) * mask).astype(F32)
+    V_ = float(plane.get("_V", 0.0) or 0.0)
+    if V_ > 0 and FLAKE_REW:                              # round N (B1): how long each flake has been open
+        if FLAKE_TAU_A is not None:                       # round N p2: type a (the older coat) on its own clock
+            plane["_peel_g"], plane["_peel_ga"] = flake_rew_g(score, mask, soft, a, alpha, float(plane.get("_R", V_)),
+                                                              V_, float(plane.get("_E", V_)), taus=(FLAKE_TAU, FLAKE_TAU_A))
+        else:
+            plane["_peel_g"] = flake_rew_g(score, mask, soft, a, alpha, float(plane.get("_R", V_)), V_,
+                                           float(plane.get("_E", V_)))
+        plane["_peel_tone"] = np.asarray(tone, F32)
+        if FLAKE_MOTT is not None:                        # round N (looks): damp patches and run-off on the old
+            amp_, l1_, l2_, an_ = FLAKE_MOTT                # concrete, 5-30 cm, at this stage so both stages share it
+            n_ = (0.55 * nz.gfield(mask.shape, l1_ * ppm, tuple(key) + ("pmot1",))
+                  + 0.85 * nz.gfield(mask.shape, l2_ * ppm, tuple(key) + ("pmot2",), aniso=(an_, 1.0)))
+            plane["_peel_mott"] = np.clip(1.0 + amp_ * n_ / 1.0, 0.6, 1.4).astype(F32)
+    halo =(np.clip(wm_.gauss(alpha, PEEL_HALO_M * ppm) * 4.0, 0, 1) * (1.0 - alpha) * mask).astype(F32)
     return alpha, col, halo
 
 
@@ -3201,16 +3895,31 @@ def composite(plane, base_rgb, L, rec=None):
         A = A2
         if rec is not None:
             rec.append(("crack_repair", "shift", {"alpha": m, "shift": d}))
+    rew_on = "peeling" in L and L["peeling"].get("g") is not None     # round N (B1): V > 0 only
+    P_rew = A.copy() if rew_on else None             # the paint the layers are laid on
+    T_rew = np.ones(A.shape[:2], F32) if rew_on else None   # the share of it they let through
+    soak_ = None
     for name in ("soiling", "stains", "streaks", "base", "bio", "rust_run", "rust_bare", "rust", "cracks", "efflorescence"):
         if name not in L:
             continue
         al = family_alpha(name, L.get("_tint"), L[name]["alpha"], L[name].get("amount"))
         if "repaint" in L and name in ("soiling", "streaks", "stains"):
             al = al * (1.0 - 0.30 * L["repaint"]["alpha"])
+        wv_ = None
+        if name == "rust" and float(plane.get("_V", 0.0) or 0.0) > 0 and plane.get("cls") is not None:
+            import rust_flow as _rfl                     # round N (looks): on the wall the stain soaks in (V > 0)
+            if getattr(_rfl, "STAIN_SOAK", None) is not None and np.shape(plane["cls"]) == A.shape[:2]:
+                ss_ = _rfl.STAIN_SOAK
+                wv_ = ((1.0 - np.exp(-float(plane["_V"]) / ss_[1])) * np.isin(plane["cls"], (1, 2))).astype(F32)
+                al = (al + (np.clip(al * (1.0 + ss_[0] * al), 0, 0.95) - al) * wv_).astype(F32)
+        if rew_on and name == "rust" and FLAKE_SOAK is not None:   # round N (looks): the run soaks into old
+            soak_ = [np.asarray(al, F32), A.copy(), T_rew.copy(), None]   # concrete (flake_colour)
+        if rew_on:
+            T_rew = (T_rew * (1.0 - np.asarray(al, F32))).astype(F32)
         col = L[name].get("colour")
         if col is None:
             col = COL.get(name, COL["soiling"])
-        tn = dirt_tint(name, L.get("_tint"))
+        tn = dirt_tint(name, L.get("_tint"), al)
         if tn is not None:
             col = np.asarray(col, F32) * tn
         pc = dirt_patch(name, L.get("_tint"), col, L[name].get("amount"))
@@ -3218,6 +3927,9 @@ def composite(plane, base_rgb, L, rec=None):
             col = pc
         Lm[name] = 1 - luminance(_lerp(base_rgb, col, al)) / Y0
         An = _lerp(A, col, al)
+        if wv_ is not None:                              # round N (looks): x (1 + (colour / clean - 1) s) on the wall
+            K_ = np.clip(np.asarray(col, F32) / np.maximum(np.asarray(base_rgb, F32), 1e-4), 0.02, 1.5)
+            An = (An + (A * (1.0 + (K_ - 1.0) * al[..., None]) - An) * wv_[..., None]).astype(F32)
         if rec is not None:
             d_ = {"alpha": al, "colour": col}
             if name == "rust_run" and L[name].get("peak") is not None:   # round K
@@ -3234,12 +3946,28 @@ def composite(plane, base_rgb, L, rec=None):
             Yn, Yo = luminance(An), luminance(A)
             An = np.where((Yn > Yo)[..., None], An * (Yo / np.maximum(Yn, 1e-6))[..., None], An).astype(F32)
         A = An
+        if soak_ is not None and name == "rust":
+            soak_[3] = A.copy()
     for name in ("peeling", "wear"):
         if name in L:
             al = L[name]["alpha"]
             cw = L[name].get("colour")
             cw = COL["old_paint"] if cw is None else cw
-            if name == "peeling" and PEEL_DIRT > 0:      # round J: the exposed concrete carries the wall's dirt
+            if name == "peeling" and rew_on:             # round N (B1, B6): the shared flake colour, old flakes
+                ratio = np.clip(A / np.maximum(np.asarray(base_rgb, F32), 1e-4), 0.3, 1.15)   # re-weathered
+                wbp = L[name].get("conc")
+                wbp = np.zeros(A.shape[:2], F32) if wbp is None else np.asarray(wbp, F32)
+                tn_ = L[name].get("tone")
+                tn_ = np.ones(A.shape[:2], F32) if tn_ is None else tn_
+                ex_ = {"soak": tuple(soak_) if soak_ is not None and soak_[3] is not None else None,
+                       "mott": L[name].get("mott")}
+                cw = flake_colour(wbp, ratio, tn_, luminance(base_rgb), rew=(L[name]["g"], A, P_rew, T_rew, ex_))
+                if L[name].get("ga") is not None:        # round N p2: type a on its own clock, by its share of the
+                    z_ = np.zeros(A.shape[:2], F32)       # cell (the fine stage's per-pixel mean: exact per type)
+                    ca1 = flake_colour(z_, ratio, tn_, luminance(base_rgb), rew=(L[name]["ga"], A, P_rew, T_rew, ex_))
+                    ca0 = flake_colour(z_, ratio, tn_, luminance(base_rgb), rew=(L[name]["g"], A, P_rew, T_rew, ex_))
+                    cw = (cw + (ca1 - ca0) * (1.0 - wbp)[..., None]).astype(F32)
+            elif name == "peeling" and PEEL_DIRT > 0:    # round J: the exposed concrete carries the wall's dirt
                 ratio = np.clip(A / np.maximum(np.asarray(base_rgb, F32), 1e-4), 0.3, 1.15)
                 wbp = L[name].get("conc")
                 pw = PEEL_DIRT if wbp is None else (PEEL_DIRT_A + (PEEL_DIRT - PEEL_DIRT_A) * np.asarray(wbp, F32))[..., None]
@@ -3254,6 +3982,14 @@ def composite(plane, base_rgb, L, rec=None):
                     d_["halo"] = L[name]["halo"]
                 if name == "peeling" and L[name].get("conc") is not None:
                     d_["conc"] = L[name]["conc"]
+                if name == "peeling" and rew_on:          # round N: the fine stage's B1 and B6 path
+                    d_["g"] = L[name]["g"]
+                    if L[name].get("tone") is not None:
+                        d_["tone"] = L[name]["tone"]
+                    if L[name].get("mott") is not None:   # round N (looks)
+                        d_["mott"] = L[name]["mott"]
+                    if L[name].get("ga") is not None:     # round N p2: type a's own clock
+                        d_["ga"] = L[name]["ga"]
                 rec.append((name, "lerp", d_))
     if "damage" in L:
         sub, cav = L["damage"]["alpha"], L["damage"]["cavity"]
@@ -3826,6 +4562,12 @@ class Builder:
         for p_ in planes:                          # round J: zones that come in with the clock (F5, G7)
             p_["_E"] = self.E
             p_["_rust_a"] = float(self.a.get("rust", 0.0))   # round L: the props' bolt bleed
+            V_ = float(cfg.get("vacant", 0.0) or 0.0)
+            if V_ > 0:                             # round N: the vacancy's clock for the flakes' age (B1), the rust
+                p_["_V"], p_["_R"] = V_, float(self.R)   # stains' heads (B5) and the top corners' wetness (B3)
+            else:                                  # unset at V = 0 (old paths)
+                p_.pop("_V", None)
+                p_.pop("_R", None)
         self.rules = rules or json.load(open(RULES, encoding="utf-8"))
         self.F = {p["name"]: PlaneFields(p, cfg) for p in planes}
         self.soil_field = {p["name"]: soiling_field(p, self.F[p["name"]], cfg, self.E) for p in planes}
@@ -3918,6 +4660,17 @@ class Builder:
         alp, colp, halo = layer_peeling(p, F, cfg, a.get("peeling", 0.0), self.key("peeling", p), cracks=al, effl=al2)
         if alp.any():                                    # round J: paint failure exposing the concrete
             L["peeling"] = {"alpha": alp, "colour": colp, "halo": halo, "conc": p.pop("_peel_conc", None)}
+            if p.get("_peel_g") is not None:             # round N (B1, B6): V > 0 only
+                L["peeling"]["g"] = p.pop("_peel_g")
+                L["peeling"]["tone"] = p.pop("_peel_tone", None)
+                if p.get("_peel_mott") is not None:          # round N (looks)
+                    L["peeling"]["mott"] = p.pop("_peel_mott")
+                if p.get("_peel_ga") is not None:            # round N p2: type a's own clock
+                    L["peeling"]["ga"] = p.pop("_peel_ga")
+        p.pop("_peel_ga", None)
+        p.pop("_peel_g", None)
+        p.pop("_peel_tone", None)
+        p.pop("_peel_mott", None)
         al, colw, mkw = layer_wear(p, F, cfg, a["wear"], self.key("wear", p))
         L["wear"] = {"alpha": al, "colour": colw}
         marks["wear"] = mkw

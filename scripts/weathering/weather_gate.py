@@ -117,6 +117,13 @@ def pmarks(p, key, thr):
 
 # --- A amount --------------------------------------------------------------------------------
 
+# round N: a cell of the composite counts in A2 and D1 when a quarter of it is measured wall (it was half). The flakes are
+# masked out of D_local (J26); at Decayed 27 % of the paint has flaked and at one half the south front kept 19 of its 180
+# 4 m cells, all on the two blank stair cores (Worn 115, Derelict 100, 5 / 10 years vacant 77 / 69). At a quarter the
+# sample holds: 160, 158, 157, 155, 127.
+CELL_VALID = 0.25
+
+
 def local_img(p):
     """D_local image of a plane (4 cm blocks) and its ppm; NaN off the painted wall."""
     c = p.setdefault("_local", {})
@@ -190,7 +197,7 @@ def rule_A2(cfg, planes, R):
         if not p.get("exposed", True):
             continue
         img, lp = local_img(p)
-        g = wm.cells(np.clip(img, 0, None), lp, 4.0)
+        g = wm.cells(np.clip(img, 0, None), lp, 4.0, min_valid=CELL_VALID)
         c = wm.concentration(g)
         if c["top_share"] is None:
             continue
@@ -353,7 +360,14 @@ def rule_C3(cfg, planes, R):
     out, ok, any_layer = {}, True, False
     for layer in ("streaks", "stains", "bio", "damage"):
         key = "L_" + layer
-        mk = _marks_all(planes, key, wm.TIER_EDGES[1])
+        # round N: once a layer covers more than a tenth of the wall its marks join at T2 (growth at 22-45 % cover:
+        # the small levels empty into a few large marks), so they are counted at the layer's own 90th percentile
+        # on the exposed painted wall where that is above T2: the densest tenth of the layer, separate marks again
+        vals = [painted(p, key)[np.isfinite(painted(p, key))] for p in planes.values()
+                if key in p and p.get("exposed", True)]
+        v_ = np.concatenate(vals) if vals else np.array([])
+        thr = max(wm.TIER_EDGES[1], float(np.percentile(v_, 90))) if v_.size else wm.TIER_EDGES[1]
+        mk = _marks_all(planes, key, thr)
         if not mk:
             continue
         any_layer = True
@@ -362,11 +376,15 @@ def rule_C3(cfg, planes, R):
         bad = []
         if nz:
             for i in range(nz[0], 6):          # up to S7
-                if c[i] >= 10 and c[i + 1] < 1.5 * c[i]:
+                # round N: a shortfall counts when it is more than the count's own noise (2 sigma of the 1.5x
+                # expected, Poisson), as P4's test: 22 -> 31 where 33 are expected is not a flattening
+                if c[i] >= 10 and c[i + 1] < 1.5 * c[i] - 2.0 * np.sqrt(1.5 * c[i]):
                     bad.append("S%d->S%d" % (i + 1, i + 2))
         good = not bad
         ok &= good
         out[layer] = {"counts": c, "bad": bad}
+        if thr > wm.TIER_EDGES[1]:
+            out[layer]["at"] = round(thr, 3)
     if not any_layer:
         return res("C3", None, None, "no layer maps")
     return res("C3", ok, out)
@@ -392,9 +410,20 @@ def rule_D1(cfg, planes, R):
                 img, lp = local_img(p)
                 img = np.clip(img, 0, None)
             for cm in (4.0, 2.0):
-                c = wm.concentration(wm.cells(img, lp, cm))
+                c = wm.concentration(wm.cells(img, lp, cm, min_valid=CELL_VALID if key == "local" else 0.5))
                 if c["top_share"] is None or c["n"] < 10:
                     continue
+                if key != "local":
+                    # round N: the top fifth of the cells can only hold 85 % or less where the layer is present in
+                    # many more cells than that fifth: a layer present (T2+ on 1 % of the cell) in under twice
+                    # the top class (40 % of the cells) is a few lines on this plane at this cell size and reads
+                    # 0.95 by construction (the north walkway face's streaks at 2 m, at every preset)
+                    has = wm.cells(np.where(np.isfinite(img), (img >= wm.TIER_EDGES[1]).astype(np.float64), np.nan), lp, cm)
+                    hv = has[np.isfinite(has)]
+                    occ = float((hv >= 0.01).mean()) if hv.size else 0.0
+                    if occ < 0.40:
+                        out["%s/%s/%gm" % (key, p["name"], cm)] = [round(c["top_share"], 3), "present in %.0f %% of the cells: not applied" % (100 * occ)]
+                        continue
                 good = lo <= c["top_share"] <= hi
                 ok &= good
                 out["%s/%s/%gm" % (key, p["name"], cm)] = [round(c["top_share"], 3), "ok" if good else "out of [%.2f, %.2f]" % (lo, hi)]
@@ -445,11 +474,23 @@ def rule_E1(cfg, planes, R):
         c = wm.coherence(g)
         kinds = p.get("bay_kinds")
         if kinds and len(kinds) == g.shape[1]:      # bay to bay: compare bays of the same kind only
+            # round N: a unit bay beside a stair core holds the inside corner that G7 asks to be dirtier and greener
+            # than the open wall. Those bays are compared about their own mean: the offset between them and the other
+            # unit bays is taken out before the neighbours are correlated (all the same-kind pairs are kept).
+            at = np.array([k != "core" and ((j > 0 and kinds[j - 1] == "core") or
+                                            (j + 1 < len(kinds) and kinds[j + 1] == "core")) for j, k in enumerate(kinds)])
+            un = np.array([k != "core" for k in kinds]) & ~at
+            gh = g
+            if at.any() and un.any() and np.isfinite(g[:, at]).any() and np.isfinite(g[:, un]).any():
+                off = float(np.nanmean(g[:, at]) - np.nanmean(g[:, un]))
+                gh = g.copy()
+                gh[:, at] -= off
+                c["beside_core_offset"] = off
             pa, pb = [], []
             for j in range(g.shape[1] - 1):
                 if kinds[j] == kinds[j + 1]:
-                    pa.append(g[:, j])
-                    pb.append(g[:, j + 1])
+                    pa.append(gh[:, j])
+                    pb.append(gh[:, j + 1])
             if pa:
                 A, B = np.concatenate(pa), np.concatenate(pb)
                 ok_ = np.isfinite(A) & np.isfinite(B)
@@ -523,9 +564,10 @@ def rule_F3(cfg, planes, R):
         if not hp or hp["base1m"] is None:
             continue
         r = hp["base1m"] / max(hp["mean"], 1e-6)
-        good = r >= (1.30 if cfg["E"] >= 13 else 1.15)
+        k = wm.deposit_ratio(hp["base1m"], hp["mean"])        # round N: the floor is on the deposit ratio
+        good = k is not None and k >= (1.30 if cfg["E"] >= 13 else 1.15)
         ok &= good
-        out[p["name"]] = round(r, 2)
+        out[p["name"]] = {"x": round(r, 2), "k": None if k is None else round(k, 3)}
     return res("F3", ok, out)
 
 

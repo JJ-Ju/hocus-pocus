@@ -29,7 +29,11 @@ T1C = {"detail_ppm": 1000.0, "coat_ppm": 1000.0}
 T0C = {"screen_px": 3840, "hfov_deg": 90.0, "d_min": {"wall": 1.0, "rail": 1.0}, "max_m": 2.0,
        "report_d": (0.5, 1.0, 2.0, 5.0, 20.0)}
 P3C = {"window": ("S_front", (1700, 1696, 1800, 1786), 1000.0), "ramp_px": 1.5, "b_L": (55.0, 68.0), "b_C": 4.0,
-       "a_dL": (2.0, 10.0), "a_dab": 2.0, "size_mm": {"worn": (3.0, 30.0), "derelict": (10.0, 1e9), "decayed": (10.0, 1e9)}}
+       "a_dL": (2.0, 10.0), "a_dab": 2.0, "size_mm": {"worn": (3.0, 30.0), "derelict": (10.0, 1e9), "decayed": (10.0, 1e9)},
+       # round N: concrete open for decades darkens to 0.75-0.80 of its lightness in clean air (decayed-facade-evidence.md
+       # 1.2, [S 5 via 4]: stone, long term, EC < 1 ug/m3): Decayed's floor 55 x 0.75; a years-vacant entry between
+       "b_L_vac": {"derelict": (55.0, 68.0), "decayed": (41.0, 68.0)},
+       "b_C_ring": 1.0}     # and it carries the paint's own deposits: no more colourful than the paint round it + 1
 R7CC = {"window": ("S_front", (1800, 1275, 1940, 1355), 1000.0), "patch_mm": 20.0, "rim_px": 2, "rim_share": 0.30,
         "edge_mm": 10.0,                                      # J28: patches with under 1 cm of edge on painted steel are left out
         "patches_share": 0.50}
@@ -45,8 +49,16 @@ R7MC = {"L": (38.0, 48.0), "a": (0.0, 4.0), "b": (2.0, 8.0), "min_px": 50}   # K
 # round K: grooves (the north walkway, 1:1): lips chip 3x the open face or more, the floor flakes 0.6x at most, a crack
 # along 30 % (Worn) / 60 % (Derelict) of the joint (research member-rust-and-geometry-aware-wear.md)
 N6C = {"window": ("N_front", (2600, 760, 2700, 816), 1920.0), "lip_x": 3.0, "lip_min": 0.04, "floor_x": 0.6, "floor_add": 0.02,
-       "crack": {"worn": 0.30, "derelict": 0.60, "decayed": 0.80}, "crack_max_early": 0.10, "early": ("new", "kept"), "open_m": 0.03}
-T3C = {"mean": 0.03, "p05": 0.85, "p95": 1.15, "erode_px": 1}
+       "crack": {"worn": 0.30, "derelict": 0.60, "decayed": 0.80}, "crack_max_early": 0.10, "early": ("new", "kept"), "open_m": 0.03,
+       "adj_m": (0.015, 0.06)}   # round N: the floor is compared with the raised face beside it (1.5-6 cm from the groove)
+T3C = {"mean": 0.03, "p05": 0.85, "p95": 1.15, "erode_px": 1, "flake_a": 0.02, "block": 3, "block_p": (0.90, 1.10),
+       "min_px": 50}
+# round N: the percentiles are taken over the cells with their paint on (no flake in the cell or its eight neighbours);
+# the cells at flakes keep their mean (1 +- 0.03), and every whole-wall 6 cm block (3 x 3 cells) stays within 0.90-1.10.
+# Evidence (roundN/art, sp_*.log): a flake's edge is drawn 'there or gone' at the fine grid (J19), so a 2 cm cell on it
+# reads 0.85-1.28 of the 50 px/m map at Derelict (N, 7.8 % of the cells) exactly as at Derelict + 25 years (0.85-1.24,
+# 40 % of the cells): the spread is the edge's, the same at every age, and the wall-wide percentiles fell into it once
+# the edge cells passed 10 %. The painted cells there read 0.926-1.107, the 6 cm blocks 0.945-1.081.
 # round L: the bars' arrises at 1:1 (the user, round K: rust "on the edges of each bar facing the outside", the metal
 # exposed before the rust builds) and the groove crack's path ("locally more jagged", straight overall)
 R12CC = {"window": ("S_front", (1840, 1284, 1890, 1340), 1920.0), "arris_q": 0.25, "arris_share": 0.70, "rows_er_max": 0.6,
@@ -128,7 +140,11 @@ def rule_T3(d, planes):
             r = wh.compose(d, plane, box, ppm)
             c = check_mean_eroded(r, d, plane)
             out["%s/%s" % (plane, k)] = c
-            if abs(c["mean_ratio"] - 1) > T3C["mean"] or c["p05"] < T3C["p05"] or c["p95"] > T3C["p95"]:
+            pt, fl, bk = c["painted"], c["flaked"], c["block"]
+            if (abs(c["mean_ratio"] - 1) > T3C["mean"]
+                    or (pt is not None and (pt["p05"] < T3C["p05"] or pt["p95"] > T3C["p95"]))
+                    or (fl is not None and abs(fl["sum_ratio"] - 1) > T3C["mean"])
+                    or (bk is not None and (bk["p05"] < T3C["block_p"][0] or bk["p95"] > T3C["block_p"][1]))):
                 bad.append("%s/%s" % (plane, k))
     return res("T3", not bad, out, ", ".join(bad))
 
@@ -149,9 +165,33 @@ def check_mean_eroded(res_, d, plane):
     for dy in range(-e, e + 1):
         for dx in range(-e, e + 1):
             core &= np.roll(np.roll(wall, dy, 0), dx, 1)
-    r = (Yf / np.maximum(Yc, 1e-4))[core]
-    return {"mean_ratio": round(float(r.mean()), 4), "p05": round(float(np.percentile(r, 5)), 4),
-            "p95": round(float(np.percentile(r, 95)), 4), "px": int(core.sum())}
+    ratio = Yf / np.maximum(Yc, 1e-4)
+    r = ratio[core]
+    out = {"mean_ratio": round(float(r.mean()), 4), "p05": round(float(np.percentile(r, 5)), 4),
+           "p95": round(float(np.percentile(r, 95)), 4), "px": int(core.sum())}
+    pa = (np.nan_to_num(z["peel_a"][y0:y0 + H // f, x0:x0 + W // f].astype(np.float32)) if "peel_a" in z.files
+          else np.zeros_like(Yc))
+    painted = pa <= T3C["flake_a"]                       # round N: no flake in the cell or its eight neighbours
+    p0 = painted.copy()
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            painted &= np.roll(np.roll(p0, dy, 0), dx, 1)
+    st = lambda v: None if v.size < T3C["min_px"] else {  # noqa: E731
+        "share": round(v.size / max(float(core.sum()), 1.0), 3), "mean": round(float(v.mean()), 4),
+        "p05": round(float(np.percentile(v, 5)), 4), "p95": round(float(np.percentile(v, 95)), 4)}
+    out["painted"], out["flaked"] = st(ratio[core & painted]), st(ratio[core & ~painted])
+    if out["flaked"] is not None:                        # round N: the flake cells' amount is their summed luminance
+        fm_ = core & ~painted                            # (fine over coarse). The mean of the cells' ratios rises when a
+        out["flaked"]["sum_ratio"] = round(float(Yf[fm_].sum() / max(float(Yc[fm_].sum()), 1e-6)), 4)   # dark flake and
+        # the light paint beside it trade luminance across the fine edge (d / Y_dark - d / Y_light > 0), with no amount moved
+    n = T3C["block"]
+    Hb, Wb = ratio.shape[0] // n, ratio.shape[1] // n
+    blk = lambda a: a[:Hb * n, :Wb * n].reshape(Hb, n, Wb, n)  # noqa: E731
+    okb = blk(core).all(axis=(1, 3))
+    rb = (blk(Yf).mean(axis=(1, 3)) / np.maximum(blk(Yc).mean(axis=(1, 3)), 1e-4))[okb]
+    out["block"] = None if rb.size < T3C["min_px"] else {
+        "n": int(rb.size), "p05": round(float(np.percentile(rb, 5)), 4), "p95": round(float(np.percentile(rb, 95)), 4)}
+    return out
 
 
 def screen_ppm(d_m):
@@ -185,7 +225,7 @@ def _lab(A):
     return wm.linear_to_lab(np.clip(A, 0, 1).astype(np.float64))
 
 
-def rule_P3c(d, planes, preset):
+def rule_P3c(d, planes, preset, vacant=0.0):
     """P3 at 1 mm/px: flake outlines crisp (the 0.9-0.1 ramp <= 1.5 px), typical flake size by preset (ISO
     4628-5 size classes: Worn 3-30 mm, Derelict 10 mm and up), type-b flakes show concrete (L* 55-68,
     C* <= 4), type-a flakes an older coat 2-10 L* lighter than the paint round them."""
@@ -231,7 +271,15 @@ def rule_P3c(d, planes, preset):
     if tb.sum() >= 30:
         v["type_b_L"] = round(float(np.median(L[..., 0][tb])), 1)
         v["type_b_C"] = round(float(np.median(C[tb])), 2)
-        oks += [P3C["b_L"][0] <= v["type_b_L"] <= P3C["b_L"][1], v["type_b_C"] <= P3C["b_C"]]
+        bL, bC = P3C["b_L"], P3C["b_C"]
+        if preset == "decayed" or (preset == "derelict" and vacant > 0):     # round N: concrete open for years
+            import gate_j as gj
+            bL = gj.vac_row(P3C["b_L_vac"], {"preset": preset, "vacant": vacant})
+            if ring.sum() >= 30:
+                v["ring_C"] = round(float(np.median(C[ring])), 2)
+                bC = max(bC, v["ring_C"] + P3C["b_C_ring"])
+            v["type_b_band"] = [list(bL), round(bC, 2)]
+        oks += [bL[0] <= v["type_b_L"] <= bL[1], v["type_b_C"] <= bC]
     if ta.sum() >= 30 and ring.sum() >= 30:              # J21: 2-10 L* lighter, or a hue step away
         dL = float(np.median(L[..., 0][ta]) - np.median(L[..., 0][ring]))
         dab = float(np.hypot(np.median(L[..., 1][ta]) - np.median(L[..., 1][ring]),
@@ -446,7 +494,7 @@ def crack_path_stats(line, floor, horiz, ppm):
             "tortuosity": round(length / straight, 3), "max_mm": round(float(np.abs(off).max()), 2)}
 
 
-def rule_N6(d, planes, preset):
+def rule_N6(d, planes, preset, vacant=0.0):
     """N6 at the 1:1 view of the north walkway's panel joint (a 20 mm groove): from Typical, the lips (4 mm outside the
     groove's edge) chipped or flaked >= 3x the open face (3 cm or more from a groove; 4 % at least), the floor flaked
     <= 0.6x the open face + 2 points; a crack along >= 30 % (Worn) / 60 % (Derelict) of the joint; New and Kept: the
@@ -470,10 +518,13 @@ def rule_N6(d, planes, preset):
     lip_sh = float((fl | ch)[lip].mean()) if lip.any() else 0.0
     open_sh = float(fl[opn].mean()) if opn.any() else 0.0
     floor_sh = float(fl[floor].mean()) if floor.any() else 0.0
+    adj = wall & ~lip & ~floor & (jz["dj"] > N6C["adj_m"][0]) & (jz["dj"] <= N6C["adj_m"][1])
+    adj_sh = float(fl[adj].mean()) if adj.any() else open_sh
     ck = ex.get("groove_crack")
     cols = floor.any(axis=0)
     crack = float((np.asarray(ck).any(axis=0) & cols).sum() / max(cols.sum(), 1)) if ck is not None else 0.0
-    v = {"preset": preset, "lip": round(lip_sh, 4), "open": round(open_sh, 4), "floor": round(floor_sh, 4), "crack": round(crack, 3)}
+    v = {"preset": preset, "lip": round(lip_sh, 4), "open": round(open_sh, 4), "beside": round(adj_sh, 4),
+         "floor": round(floor_sh, 4), "crack": round(crack, 3)}
     cps = None
     if ck is not None and "horiz" in jz:                  # round L: the crack's path, locally jagged, straight overall
         cps = crack_path_stats(np.asarray(ck), floor, np.asarray(jz["horiz"]), ppm)
@@ -482,7 +533,7 @@ def rule_N6(d, planes, preset):
         return res("N6", crack <= N6C["crack_max_early"], v)
     if ck is not None and crack > 0 and "horiz" not in jz:   # L4: the path clause must be able to run where a crack is drawn
         return res("N6", False, v, "no groove direction: the crack's path cannot be measured")
-    ok = lip_sh >= max(N6C["lip_x"] * open_sh, N6C["lip_min"]) and floor_sh <= N6C["floor_x"] * open_sh + N6C["floor_add"]
+    ok = lip_sh >= max(N6C["lip_x"] * open_sh, N6C["lip_min"]) and floor_sh <= N6C["floor_x"] * adj_sh + N6C["floor_add"]
     if preset in N6C["crack"]:
         ok = ok and crack >= N6C["crack"][preset]
     if cps is not None:
@@ -498,8 +549,9 @@ def check(d):
     ov = cfg.get("override") or {}
     rust = float(ov.get("rust", (meta.get("amounts") or {}).get("rust", 0)) or 0)
     return [rule_T0(), rule_T1(), rule_T2(d, planes), rule_T3(d, planes),
-            rule_P3c(d, planes, str(cfg.get("preset") or "")), rule_R7c(d, planes, rust),
-            rule_R8c(d, planes, rust), rule_N6(d, planes, str(cfg.get("preset") or "")), rule_R12c(d, planes, rust)]
+            rule_P3c(d, planes, str(cfg.get("preset") or ""), float(cfg.get("vacant", 0) or 0)), rule_R7c(d, planes, rust),
+            rule_R8c(d, planes, rust), rule_N6(d, planes, str(cfg.get("preset") or ""), float(cfg.get("vacant", 0) or 0)),
+            rule_R12c(d, planes, rust)]
 
 
 if __name__ == "__main__":

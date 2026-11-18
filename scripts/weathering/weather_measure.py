@@ -300,6 +300,28 @@ def cells(D, ppm, cell_m, min_valid=0.5):
     return out
 
 
+def deposit_ratio(dz, dr):
+    """Round N: how many times the reference's deposit a zone holds, k = ln(1 - Dz) / ln(1 - Dr): the ratio of the two
+    optical densities (a deposit darkens as an optical density; decayed-facade-evidence.md 1.3-1.5). It equals
+    Dz / Dr while D is small and does not fall as the wall itself fills toward D = 1, where the plain ratio must
+    (at wall D 0.5 a zone cannot read more than 2x)."""
+    dz, dr = min(max(float(dz), 0.0), 0.999), min(max(float(dr), 0.0), 0.999)
+    if dr <= 1e-6:
+        return None
+    return float(np.log1p(-dz) / np.log1p(-dr))
+
+
+def hazard_ratio(cz, cr):
+    """Round N: the same for a cover (a share of pixels): -ln(1 - cover) grows with exposure where marks arrive at
+    random and overlap, so its ratio between a zone and the wall holds as both fill; the cover ratio cannot
+    (decayed-facade-evidence.md 2.2). None when the wall has no cover and the zone none either; 99 when only the
+    zone has."""
+    cz, cr = min(max(float(cz), 0.0), 0.9999), min(max(float(cr), 0.0), 0.9999)
+    if cr <= 0:
+        return None if cz <= 0 else 99.0
+    return float(np.log1p(-cz) / np.log1p(-cr))
+
+
 def concentration(cellgrid, top=0.2):
     """Share of the total (D clipped at 0) held by the top `top` fraction of cells, and the
     floor: the 10th-percentile cell over the mean."""

@@ -59,6 +59,31 @@ def load_capture(plane, box, ppm):
 FILM_SPLIT_M = 0.03     # round I (T3): the film's detail split at this scale (m): below it the grain, above it the blotches
 FILM_DENSE = 1.0        # round I (T3): the modulation x (1 - this x the film's own opacity)
 FILM_WK = (0.40, 0.10)  # their weights (the film modulation was 0.40 at every scale: T3 failed from Typical up)
+FILM_TOT = (3.0, 1.0, ("soiling", "streaks", "stains", "base"), ("soiling", "stains", "streaks", "base", "bio"))
+# round N (looks, T3 at Decayed: 76 % of the out-of-band 2 cm cells on unflaked paint): while vacant the fine modulation of
+# the layers in [2] is damped by the deposits' total opacity dep = 1 - prod(1 - alpha) over the layers in [3] (50 px/m,
+# B-spline): x (1 - (1 - exp(-V / 3 years)) x 1.0 x dep) (the film's modulation; a cover layer's spots go toward an
+# even film of the same mean, peak -> alpha). FILM_DENSE damps by a layer's own opacity only. Ablation on Decayed's
+# S_front (t3.py): soiling smooth -> unflaked p05-p95 0.824-1.207 to 0.897-1.110, streaks -> 0.857-1.184; stains, base,
+# bio, rust alone: no change (their spots correlate through the coat's troughs, so they are damped too). bio is left
+# out: its colonies keep their edges (BIO_FINE_VAC). The film's coarse alpha is also blurred less there (blur_coarse
+# pulled the darkest 2 cm cells toward their neighbours: unflaked cells at D >= 0.6 read 5.9 % light at Decayed).
+FILM_TOT_GRAIN = (1.0, 0.005, 0.0, 1.0)
+# round N (art review of the looks pass: damping the whole modulation left very dirty walls blurred at 1:1 and at
+# 200 px/m, the dirt an even airbrushed film). T3 compares the 2 cm cell means, so only detail at the cell's scale and
+# above has to go: the 50 px/m map already draws it. Below the cell the grain stays: where the deposits are thick the
+# detail g becomes its own high-pass at [1] m (g - box(g), about one cell wide) x [0], by the same weight w as above
+# (film: modulation (1 - w) g + w [0] hp; cover and band: the spots' field goes to its high-pass, renormalised, so the
+# spots turn into sub-cell speckle of the same coverage); [2] = the share of the old 'even film' damping kept on top
+# (peak -> alpha, modulation x (1 - [2] w)); [3] = the share of w a streak's bands take (tried 0.5 and 0: its wider
+# striation fails T3's 1:1 window, painted p95 1.153 and 1.175; at 1.0 1.135). None = the looks pass as delivered.
+# Decayed's S_front, T3 open / close (painted cells): delivered 0.898-1.133 / 0.919-1.142 (all cells), this 0.919-1.096 /
+# 0.936-1.135; Derelict + 10: 0.913-1.099 / 0.933-1.111 (all cells).
+BIO_FINE_VAC = (5.0, 0.9, 0.10, 5.0)
+# round N (looks; the user: the corner growth read airbrushed): while vacant the growth's cover detail also carries the
+# bio tile at 1/5 of its scale (6 cm cells), weight 0.9, and the cover's transition narrows from 0.30 to 0.10: colony
+# edges ragged at the cm scale and following the coat's troughs (rshare), not a soft 30 cm ramp. In with
+# 1 - exp(-V / 5 years). [C]
 REFINE = {
     "soiling": ("film", "grime", 0.30, 0.40, 0.06, 0.75),
     "stains": ("cover", "stain", 0.45, 0.60, 0.08, 0.45),
@@ -206,6 +231,10 @@ EXTRA = {}                  # (plane, key) -> an array a build lacks (the test l
 JOINT_HALF_M = 0.0105       # the groove's half-width (compose's profile)
 LIP_M = 0.004               # the lip: the face within this of the groove's edge
 GROOVE_BIAS = (1.6, 1.2, 0.8)   # the paint failure's detail: + lips, - floor, + the face under a horizontal groove (std)
+GROOVE_FLOOR_VAC = (1.2, 2.0)   # round N: while vacant the floor's bias grows by 1.2 x (1 - exp(-V / 2 years)) (2.4 std from
+                            # about 5 years): the fixed 1.2 kept the floor at 0.43x the face beside it at Derelict (N6) but
+                            # 0.87x / 0.70x at +5 / +25 as the face's loss spread; 2.4 holds 0.43x / 0.44x (roundN/ev5). The
+                            # floor is out of the sun and the rain's wash: its film outlasts the face's [C]
 UNDER_M = 0.025             # that face: this far below the groove
 LIP_CHIP = (0.05, 0.35, 4.0)   # K9: (0.02, 0.25, 4.0) chipped 2 % of Typical's lips, under N6's 4 %;   # chips on the lips: the arris's share chipped, a0 + a1 x wear + a2 x the flaked share around
 FLOOR_CRACK = (3.0, 12.0, 0.85)  # the floor crack: years since repaint from-to, its share of the joint's length at most
@@ -487,7 +516,8 @@ def load_steps(d, plane):
     for i in range(int(z["n"])):
         rec = {"name": str(z["s%d_name" % i]), "op": str(z["s%d_op" % i])}
         for k in ("alpha", "colour", "shift", "cavity", "bar", "halo", "conc", "peak", "age", "sheen",
-                  "alpha_w", "edge_l", "edge_r", "edge_u", "edge_top"):          # round L: the water part, the edges
+                  "alpha_w", "edge_l", "edge_r", "edge_u", "edge_top",          # round L: the water part, the edges
+                  "g", "tone", "mott", "ga"):                                 # round N: the flakes' age, tone (V > 0)
             key = "s%d_%s" % (i, k)
             if key in z.files:
                 rec[k] = z[key].astype(F32)
@@ -621,7 +651,7 @@ def compose(d, plane, box, ppm, clean_only=False, layers=None, salt=7):
             pex["code_f"] = pcode
         A = replay(A, load_steps(d, plane), R, XX, YY, wall, cls, salt, layers=layers, rec=co["rec"],
                    masks={"wall50": wall50, "steel50": st50, "steel": steel, "jz": jz, "props50": pr50, "props": prf,
-                          "props_ex": pex},
+                          "props_ex": pex, "vac": vacant_of(d)},
                    extra=ext)
         if jz is not None:                       # round K: the groove's floor (crack, dirt) and the lips' chips
             A = groove_floor(A, d, plane, R, XX, YY, jz, ext, salt)
@@ -706,14 +736,17 @@ def groove_zones(R, jn, dv, dh, sgn, dj, prof, wall, jfull=None):
             "wall": wall.astype(F32), "pox": (17.0 * ph).astype(F32), "poy": (13.0 * pv).astype(F32)}
 
 
-def groove_bias(jz):
+def groove_bias(jz, vac=0.0):
     """Round K: the paint failure's detail bias at a groove (in the detail's std), smooth so flake edges stay curved:
     a bump at the arris (lips first), a ramp down into the floor (last), a ramp on the face under a horizontal groove."""
     dj = jz["dj"]
     lip = np.exp(-0.5 * ((dj - JOINT_HALF_M - 0.5 * LIP_M) / (0.6 * LIP_M)) ** 2)
     floor = np.clip((JOINT_HALF_M - dj) / (0.5 * JOINT_HALF_M), 0, 1)
     under = jz["under_w"] if "under_w" in jz else jz["under"].astype(F32)
-    return (GROOVE_BIAS[0] * lip - GROOVE_BIAS[1] * floor + GROOVE_BIAS[2] * under) * jz["wall"]
+    fb = GROOVE_BIAS[1]
+    if vac > 0 and GROOVE_FLOOR_VAC is not None:
+        fb = fb + GROOVE_FLOOR_VAC[0] * (1.0 - float(np.exp(-vac / GROOVE_FLOOR_VAC[1])))
+    return (GROOVE_BIAS[0] * lip - fb * floor + GROOVE_BIAS[2] * under) * jz["wall"]
 
 
 def crack_path(s, salt):
@@ -1347,14 +1380,113 @@ def _props_fine(pa, ex, R, XX, YY, masks, salt):
     return np.where(drawn, np.clip(a, 0.0, 0.95), pa).astype(F32), np.clip(w, 0.0, 1.0), cs
 
 
+def cell_norm(a3, R):
+    """Round N (B6): a detail texture (H, W, C) divided by its mean over each 50 px/m (2 cm) cell, so the detail
+    moves no amount the generator decided at 50 px/m."""
+    ix = np.floor(R.X * P50).astype(np.int64)
+    iy = np.floor(R.Y * P50).astype(np.int64)
+    ix, iy = ix - ix.min(), iy - iy.min()
+    lab = (iy[:, None] * (int(ix.max()) + 1) + ix[None, :]).ravel()
+    n = np.bincount(lab).astype(np.float64)
+    out = np.empty(a3.shape, F32)
+    for c in range(a3.shape[-1]):
+        m = np.bincount(lab, weights=a3[..., c].ravel().astype(np.float64)) / np.maximum(n, 1.0)
+        out[..., c] = a3[..., c] / np.maximum(m[lab], 1e-4).reshape(a3.shape[:2])
+    return out
+
+
+CELL_SHARE_CAP = 0.15        # round N (B6): the largest shift of the type threshold (J23's dither spans +-0.3)
+
+
+def cell_share(q, a, wb50, R, iters=4, gain=0.5, cap=CELL_SHARE_CAP):
+    """Round N (B6): the fine type-b mask q + offset > 0.5, the offset a smooth (B-spline) field on the 50 px/m grid
+    nudged until each cell's type-b share of its flaked cover is near the coarse share wb50 (the J23 dither alone let
+    the smooth upsample of wb leak type a into type-b cells: 10 % of their cover at Decayed's S_front). A hard quota
+    per cell matched exactly but drew the 2 cm cells as stair-steps; the smooth offset keeps the boundary J23's."""
+    iy = np.clip(np.round(R.cy).astype(np.int64), 0, wb50.shape[0] - 1)
+    ix = np.clip(np.round(R.cx).astype(np.int64), 0, wb50.shape[1] - 1)
+    lab = (iy[:, None] * wb50.shape[1] + ix[None, :]).ravel()
+    n = wb50.size
+    af = np.clip(a, 0, None).ravel().astype(np.float64)
+    tot = np.bincount(lab, weights=af, minlength=n)
+    has = tot > 1e-6
+    off = np.zeros(wb50.shape, F32)
+    tb = q > 0.5
+    for _ in range(iters):
+        tb = (q + bspline_up(off, R.cy, R.cx)) > 0.5
+        sh = np.bincount(lab, weights=af * tb.ravel(), minlength=n) / np.maximum(tot, 1e-6)
+        err = np.where(has, wb50.ravel() - sh, 0.0).reshape(wb50.shape)
+        off = np.clip(off + gain * err, -cap, cap).astype(F32)   # at most this shift: the dither's raggedness stays
+    return (q + bspline_up(off, R.cy, R.cx)) > 0.5
+
+
+def _stain_soak(A, a, a_up, g, col, A_cs, st):
+    """Round N (looks, V > 0): a rust stain on the wall soaks in: the wall before it x (1 + (colour / clean - 1) s),
+    s the stain's smooth opacity (already boosted at the head) with the detail's soft mottle (x (1 +- 0.15)), not the
+    cover spots; returns the albedo and the opacity the stain now has (for the flakes' share T)."""
+    wv, A0 = st
+    mott = 1.0 + _rf.STAIN_SOAK[2] * (np.clip(g, -2.5, 2.5) / 2.5 if g is not None else 0.0)
+    s = np.clip(a_up * mott, 0, 0.95).astype(F32)
+    K = np.clip(np.asarray(col, F32) / np.maximum(A_cs, 1e-4), 0.02, 1.5)
+    As = A0 * (1.0 + (K - 1.0) * s[..., None])
+    return (A + (As - A) * wv[..., None]).astype(F32), (a + (s - a) * wv).astype(F32)
+
+
+def wf_soak():
+    import weather_fields as wf_
+    return getattr(wf_, "FLAKE_SOAK", None) is not None
+
+
+def vacant_of(d):
+    """Round N (looks): the build's years vacant (meta.json config 'vacant'; 0 when absent)."""
+    try:
+        with open(os.path.join(d, "meta.json"), encoding="utf-8") as f_:
+            return float(json.load(f_)["config"].get("vacant", 0.0) or 0.0)
+    except Exception:  # noqa: BLE001
+        return 0.0
+
+
+def _sub_cell(g, ppm):
+    """Round N (art review): the part of a detail field below the 50 px/m cell: its high-pass at FILM_TOT_GRAIN[1] m
+    (g - box(g)), then, where the fine grid is a whole number of pixels per cell, each cell's mean taken out exactly
+    (T3 compares the cells' means; the fine grid starts on a cell's edge, Region)."""
+    hp = np.asarray(g, F32) - _box_blur(np.asarray(g, F32), max(1, int(round(FILM_TOT_GRAIN[1] * ppm))))
+    f = ppm / P50
+    if abs(f - round(f)) < 1e-6 and round(f) >= 2:
+        f = int(round(f))
+        Hc, Wc = hp.shape[0] // f, hp.shape[1] // f
+        if Hc and Wc:
+            m = hp[:Hc * f, :Wc * f].reshape(Hc, f, Wc, f).mean(axis=(1, 3))
+            hp = hp.copy()
+            hp[:Hc * f, :Wc * f] -= np.repeat(np.repeat(m, f, 0), f, 1)
+    return hp.astype(F32)
+
+
 def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=None, extra=None):
     """The generator's composite, step by step, at the fine grid with each layer refined."""
     lum = np.array([0.2126, 0.7152, 0.0722], F32)
     A_clean = A.copy()                                   # J23: the clean albedo, for the flakes' dirt
     hy, hx = R.half_coords()
     bare_pending = None
+    rew_need = any(s_["name"] == "peeling" and "g" in s_ for s_ in steps)   # round N (B1): V > 0 builds only
+    P_f, T_f = None, None                                # the paint the layers are laid on, the share they let through
+    soak_f = None                                        # round N (looks): the rust run over old concrete (V > 0)
+    A_cs = None                                          # round N (looks): the clean albedo over 1 cm (stain soak)
+    vac_ = float(masks.get("vac", 0.0)) if masks is not None else 0.0
+    dep_f, dep50 = None, None
+    if vac_ > 0 and FILM_TOT is not None:                # round N (looks): the deposits' total opacity (50 px/m)
+        keep_ = None
+        for s_ in steps:
+            if s_["name"] in FILM_TOT[3] and "alpha" in s_:
+                k1_ = 1.0 - np.clip(np.asarray(R.win(s_["alpha"]), F32), 0, 1)
+                keep_ = k1_ if keep_ is None else keep_ * k1_
+        if keep_ is not None:
+            dep50 = np.clip(1.0 - keep_, 0, 1)
+            dep_f = np.clip(bspline_up(dep50, R.cy, R.cx), 0, 1)
     for k, s in enumerate(steps):
         name, op = s["name"], s["op"]
+        if soak_f is not None and soak_f[3] is None and k > soak_f[4]:   # the step after the rust: A after it
+            soak_f[3] = A.copy()
         if layers is not None and name not in layers:
             continue
         a50 = R.win(s["alpha"]) if "alpha" in s else None
@@ -1371,6 +1503,8 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             sh = nearest_up(R.win(sh), R.cy, R.cx) if np.ndim(sh) == 2 else float(sh)
             A = A * (1.0 + sh * m)[..., None]
             continue
+        if rew_need and P_f is None:                     # round N: the first layer over the paint
+            P_f, T_f = A.copy(), np.ones(A.shape[:2], F32)
         col = s.get("colour")
         if col is not None and col.ndim == 3:
             col = bspline_up(R.win(col, half=True), hy, hx)
@@ -1389,6 +1523,8 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             continue
         mode, tname, cell, wk, cvar, rshare = REFINE.get(name, ("smooth", None, 0, 0, 0, 0))
         src = blur_coarse(a50) if mode == "film" else a50
+        if mode == "film" and dep_f is not None and name in FILM_TOT[2]:   # round N (looks): a thick deposit keeps its
+            src = src + (a50 - src) * np.clip((1.0 - np.exp(-vac_ / FILM_TOT[0])) * FILM_TOT[1] * dep50, 0, 1)   # 2 cm
         if masks is not None:
             a_up = np.where(wall, masked_up(src, masks["wall50"], R.cy, R.cx), 0.0)
             pk50 = local_max3(np.where(masks["wall50"], a50, 0.0))
@@ -1407,6 +1543,17 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
         else:
             a_up = np.clip(bspline_up(src, R.cy, R.cx), 0, 1)
             peak = bspline_up(local_max3(a50), R.cy, R.cx)
+        st_soak = None
+        if name == "rust" and vac_ > 0 and getattr(_rf, "STAIN_SOAK", None) is not None:   # round N (looks): the
+            ss_ = _rf.STAIN_SOAK                                                   # stain soaks into the wall
+            wv_f = ((1.0 - np.exp(-vac_ / ss_[1])) * (wall & ~masks["steel"] if masks is not None else wall)).astype(F32)
+            a_up = (a_up + (np.clip(a_up * (1.0 + ss_[0] * a_up), 0, 0.95) - a_up) * wv_f).astype(F32)
+            if A_cs is None:
+                rr_c = max(1, int(round(0.01 * R.ppm)))
+                A_cs = np.stack([_box_blur(A_clean[..., c_], rr_c) for c_ in range(3)], -1).astype(F32)
+            st_soak = (wv_f, A.copy())
+        if name == "rust" and rew_need and T_f is not None and wf_soak():   # round N (looks): the run's smooth
+            soak_f = [np.where(wall, a_up, 0.0).astype(F32), A.copy(), T_f.copy(), None, k]   # opacity, A and T before it
         g = None
         if mode in ("film", "cover", "band"):
             jz_ = masks.get("jz") if masks is not None else None
@@ -1418,13 +1565,17 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             else:
                 g = wd.hex_g(tile(tname), XXg, YYg, cell, salt + 11 * k, ppm_out=R.ppm)
             if jz_ is not None and name == "peeling":            # K: lips first, the floor last, the face under more
-                g = (g + groove_bias(jz_)).astype(F32)
+                g = (g + groove_bias(jz_, vac_)).astype(F32)
             if name in ("rust", "rust_bare") and masks is not None and STEEL_DETAIL_K > 1:   # K: finer on steel
                 kk_ = STEEL_DETAIL_K
                 g_st = wd.hex_g(tile(tname), XX * kk_, YY * kk_, cell * kk_, salt + 11 * k + 5, ppm_out=R.ppm / kk_)
                 g = np.where(masks["steel"], g_st, g)
             if rec is not None and rshare > 0:          # the coat's troughs take it first
                 g = np.where(wall, (rshare * rec + (1 - rshare) * g) / np.sqrt(rshare ** 2 + (1 - rshare) ** 2), g)
+            if name == "bio" and vac_ > 0 and BIO_FINE_VAC is not None:   # round N (looks): colony edges ragged at
+                kk_, wg_ = BIO_FINE_VAC[0], BIO_FINE_VAC[1] * (1.0 - np.exp(-vac_ / BIO_FINE_VAC[3]))   # the cm scale
+                gfn_ = wd.hex_g(tile(tname), XX * kk_, YY * kk_, cell * kk_, salt + 11 * k + 7, ppm_out=R.ppm / kk_)
+                g = ((g + wg_ * gfn_) / np.sqrt(1.0 + wg_ ** 2)).astype(F32)
         if mode == "film":
             if FILM_SPLIT_M > 0:                         # round I (T3): grain below the split keeps the full weight; the
                 rr_ = max(1, int(round(FILM_SPLIT_M * R.ppm / 2)))   # blotches above it, which the 50 px/m masks already
@@ -1432,6 +1583,13 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
                 hi_ = g - lo_
                 gs_ = (FILM_WK[0] * hi_ / max(float(hi_.std()), 1e-6) + FILM_WK[1] * lo_ / max(float(lo_.std()), 1e-6))
                 gs_ = gs_ * (1.0 - FILM_DENSE * np.clip(a_up, 0.0, 1.0))   # a thick deposit fills the texture: less modulation
+                if dep_f is not None and name in FILM_TOT[2]:   # round N (looks): and so do the deposits together
+                    tw_ = np.clip((1.0 - np.exp(-vac_ / FILM_TOT[0])) * FILM_TOT[1] * dep_f, 0, 1)
+                    if FILM_TOT_GRAIN is None:
+                        gs_ = gs_ * (1.0 - tw_)
+                    else:                                # round N (art review): the grain below the cell stays
+                        hp_ = _sub_cell(gs_, R.ppm)
+                        gs_ = (gs_ * (1.0 - tw_) + FILM_TOT_GRAIN[0] * hp_ * tw_) * (1.0 - FILM_TOT_GRAIN[2] * tw_)
                 a = wd.refine_film(a_up, gs_.astype(F32), 1.0)
             else:
                 a = wd.refine_film(a_up, g, wk)
@@ -1451,8 +1609,25 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
                 peak = np.ones_like(a_up)
             if name == "rust_bare" and BARE_OPAQUE:        # K: so is the paint on steel (30 % opaque chips read as
                 peak = np.ones_like(a_up)                  # light grey paint, not as exposed metal)
+            if dep_f is not None and name in FILM_TOT[2] and FILM_TOT_GRAIN is not None:   # round N (art review): the
+                tw_ = np.clip((1.0 - np.exp(-vac_ / FILM_TOT[0])) * FILM_TOT[1] * dep_f, 0, 1)   # spots to sub-cell speckle
+                if mode == "band":                       # a streak keeps part of its wider striation ([3])
+                    tw_ = tw_ * FILM_TOT_GRAIN[3]
+                hp_ = _sub_cell(g, R.ppm)
+                hp_ = hp_ / max(float(hp_.std()), 1e-6)
+                rho_ = float(np.mean(g * hp_)) / max(float(g.std()), 1e-6)
+                g = ((g * (1.0 - tw_) + hp_ * tw_)
+                     / np.sqrt(np.maximum((1.0 - tw_) ** 2 + tw_ ** 2 + 2.0 * tw_ * (1.0 - tw_) * rho_, 1e-4))).astype(F32)
             u = wd.norm_cdf(g).astype(F32)
-            a = wd.refine_cover(a_up, peak, u, wk)
+            if dep_f is not None and name in FILM_TOT[2]:       # round N (looks): thick deposits: the spots toward
+                dmp_ = (1.0 - np.exp(-vac_ / FILM_TOT[0])) * FILM_TOT[1] * dep_f   # an even film of the same mean
+                if FILM_TOT_GRAIN is not None:
+                    dmp_ = dmp_ * FILM_TOT_GRAIN[2]
+                peak = peak - (peak - a_up) * np.clip(dmp_, 0, 1)
+            wk_ = wk
+            if name == "bio" and vac_ > 0 and BIO_FINE_VAC is not None:   # round N (looks): a sharper colony edge
+                wk_ = wk + (BIO_FINE_VAC[2] - wk) * (1.0 - np.exp(-vac_ / BIO_FINE_VAC[3]))
+            a = wd.refine_cover(a_up, peak, u, wk_)
             cmod = 1.0 + cvar * (u - 0.5) * 2.0
         else:
             a = a_up
@@ -1506,6 +1681,10 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
                                           * st_ * a).astype(F32)
             c = np.where(margin_[..., None], c + (C_FRESH_MARGIN - c) * 0.65, c)
             A = (A + (c - A) * a[..., None]).astype(F32)
+            if st_soak is not None:                       # round N (looks): on the wall the stain soaks in
+                A, a = _stain_soak(A, a, a_up, g, col, A_cs, st_soak)
+            if T_f is not None:                           # round N: the stains on the wall
+                T_f = (T_f * (1.0 - a)).astype(F32)
             if EDGE_MEMBER and "edge_l" in s:              # round L: the coat's failure along the arrises
                 A = _edge_member(A, s, col, R, XX, YY, masks, salt + 11 * k, extra=extra)
             continue
@@ -1533,7 +1712,25 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             rr_ = max(1, int(round(0.01 * R.ppm)))          # J6: type a keeps the coat's grain (the older coat's)
             Al = A @ lum
             grain = np.clip(Al / np.maximum(_box_blur(Al, rr_), 1e-4), 0.7, 1.3)[..., None]
-            if PEEL_PURE and "conc" in s:                   # J23: older coat or concrete per pixel, each pure
+            if PEEL_PURE and "conc" in s and "g" in s:      # round N (B1, B6; V > 0): the generator's flake colour
+                import weather_fields as wf_
+                uu = u if u is not None else 0.5
+                q_ = wbu[..., 0] + PEEL_DITHER * (uu - 0.5)              # the J23 dither's order, its share per cell
+                tbm = cell_share(q_, a, np.asarray(R.win(s["conc"]), F32), R)   # set by the coarse type share
+                ratio = np.clip(A / np.maximum(A_clean, 1e-4), 0.3, 1.15)            # per channel, as at 50 px/m
+                tn_ = bspline_up(R.win(s["tone"]), R.cy, R.cx) if "tone" in s else np.ones(a.shape, F32)
+                g_ = np.clip(bspline_up(R.win(s["g"]), R.cy, R.cx), 0, 1)
+                if "ga" in s:                                # round N p2: type a (the older coat) on its own clock
+                    g_ = np.where(tbm, g_, np.clip(bspline_up(R.win(s["ga"]), R.cy, R.cx), 0, 1)).astype(F32)
+                ex_ = {"soak": tuple(soak_f[:4]) if soak_f is not None and soak_f[3] is not None else None,
+                       "mott": bspline_up(R.win(s["mott"]), R.cy, R.cx) if "mott" in s else None,   # round N (looks)
+                       "cav": cm[..., 4] if cm.shape[-1] > 4 else None,          # the formed face's voids
+                       "agg": cell_norm(wc.sample("broken", XX, YY, salt + 9, CACHE, R.ppm)[..., :3], R)}   # its sand
+                rew = (g_, A, P_f, T_f, ex_) if P_f is not None else None
+                c = wf_.flake_colour(tbm.astype(F32), ratio, tn_, A_clean @ lum, cm=cell_norm(cm[..., :3], R),
+                                     grain=grain, rew=rew)
+                wbu = tbm[..., None].astype(F32)
+            elif PEEL_PURE and "conc" in s:                 # J23: older coat or concrete per pixel, each pure
                 import weather_fields as wf_
                 import rust_flow as rf_
                 conc_c = np.array(rf_.lab_to_lin(wf_.PEEL_CONC_LAB), F32) * np.array(wf_.PEEL_WARM, F32)
@@ -1565,8 +1762,13 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             An = A + (c - A) * a[..., None]
             rim_in = core & ~ero
             top_e = rim_in & ~np.roll(core, r_ + 1, 0)                     # J5: paint above: its lip's shadow and the
-            An = np.where(top_e[..., None], An * 0.70, np.where(rim_in[..., None], An * 0.90, An))   # dirt under it
-            An = np.where((dil & ~core & wall)[..., None], An * 1.06, An)   # the broken paint edge: its clean body
+            if "g" in s:                                  # round N (B6, V > 0): the rim's strength by its true width
+                kr_ = min(1.0, PEEL_EDGE_MM * 1e-3 * R.ppm / r_)  # (a 1 px rim at 200 px/m is 5 mm, not 1.5)
+                An = np.where(top_e[..., None], An * (1.0 - 0.30 * kr_), np.where(rim_in[..., None], An * (1.0 - 0.10 * kr_), An))
+                An = np.where((dil & ~core & wall)[..., None], An * (1.0 + 0.06 * kr_), An)
+            else:
+                An = np.where(top_e[..., None], An * 0.70, np.where(rim_in[..., None], An * 0.90, An))   # dirt under it
+                An = np.where((dil & ~core & wall)[..., None], An * 1.06, An)   # the broken paint edge: its clean body
             if "halo" in s:
                 hl = np.clip(bspline_up(R.win(s["halo"]), R.cy, R.cx), 0, 1)
                 gl = wd.hex_g(tile("check"), XX, YY, 0.30, salt + 13 * k, ppm_out=R.ppm)
@@ -1591,6 +1793,10 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
             continue
         c = col * (cmod[..., None] if np.ndim(cmod) == 2 else cmod)
         An = A + (c - A) * a[..., None]
+        if st_soak is not None:                           # round N (looks): on the wall the stain soaks in
+            An, a = _stain_soak(An, a, a_up, g, col, A_cs, st_soak)
+        if T_f is not None:                               # round N: what the layer lets through
+            T_f = (T_f * (1.0 - a)).astype(F32)
         if op == "lerp_dark":
             Yn, Yo = An @ lum, A @ lum
             An = np.where((Yn > Yo)[..., None], An * (Yo / np.maximum(Yn, 1e-6))[..., None], An)
