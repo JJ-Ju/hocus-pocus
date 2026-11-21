@@ -252,6 +252,13 @@ def run(out_dir, cfg, planes=None, preview=True, fixed_gains=None, bases=None):
             arrs["dep"] = np.nan_to_num(p["depth"], nan=1e3, posinf=1e3).astype(np.float32)   # inside corners, recesses (G7)
             if getattr(wf, "SURF_ON", False):
                 arrs["surf"] = wf.surfaces(p).astype(np.int8)          # round K: surface colours (the fine stage's offsets)
+        st_ = getattr(b, "struct", {}).get(p["name"])
+        if st_ is not None:                                          # round O: the structural damage's plan and drawing
+            import wx_struct as ws
+            ws.save(st_[0], os.path.join(out_dir, "struct_" + p["name"] + ".pkl.gz"))
+            for k_, n_ in (("brk", "st_brk"), ("dep", "st_dep"), ("bar", "st_bar"), ("crk", "st_crk"), ("crk_w", "st_crkw"),
+                           ("stain", "st_stain")):
+                arrs[n_] = st_[1][k_].astype(np.float16)
         arrs["labw"] = wm.linear_to_lab(o["rgb"]).astype(np.float32)
         arrs["labc"] = wm.linear_to_lab(bases[p["name"]]).astype(np.float32)
         np.savez_compressed(os.path.join(out_dir, p["name"] + ".npz"), **arrs)   # lossless: the gate reads the same numbers

@@ -545,6 +545,8 @@ def rule_G7(cfg, planes, R):
         if "D" not in p or "dep" not in p:
             continue
         wall = _wall(p) & np.isfinite(p["D"])
+        if "st_brk" in p:                                     # round O: on the wall still there (not fallen cover)
+            wall &= ~(np.nan_to_num(p["st_brk"].astype(np.float32)) > 0.5)
         ppm = float(p.get("ppm", 50))
         ic, rb = _inside_corners(p, wall)
         if ic is None or ic.sum() < 0.5 * ppm:

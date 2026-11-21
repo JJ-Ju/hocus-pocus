@@ -319,16 +319,22 @@ def tile(name):
     if name not in _TILES:
         os.makedirs(CACHE, exist_ok=True)
         fn = os.path.join(CACHE, "tile_%s.npz" % name)
+        t = None
         if os.path.exists(fn):
-            z = np.load(fn)
-            t = wd.Tile.__new__(wd.Tile)
-            t.name, t.u, t.g = name, z["u"], z["g"]
-            t.w_m, t.h_m, t.rotate = float(z["w_m"]), float(z["h_m"]), bool(z["rotate"])
-            t.extra = {}
-            t._lv = {}
-        else:
+            try:
+                z = np.load(fn)
+                t = wd.Tile.__new__(wd.Tile)
+                t.name, t.u, t.g = name, z["u"], z["g"]
+                t.w_m, t.h_m, t.rotate = float(z["w_m"]), float(z["h_m"]), bool(z["rotate"])
+                t.extra = {}
+                t._lv = {}
+            except Exception:                            # a file cut short: make the tile again
+                t = None
+        if t is None:
             t = _make_tile(name)
-            np.savez(fn, u=t.u, g=t.g, w_m=t.w_m, h_m=t.h_m, rotate=t.rotate)
+            tmp = os.path.join(CACHE, "tile_%s.%d.tmp.npz" % (name, os.getpid()))
+            np.savez(tmp, u=t.u, g=t.g, w_m=t.w_m, h_m=t.h_m, rotate=t.rotate)
+            os.replace(tmp, fn)                          # whole or not at all: workers start together
         _TILES[name] = t
     return _TILES[name]
 
@@ -517,7 +523,8 @@ def load_steps(d, plane):
         rec = {"name": str(z["s%d_name" % i]), "op": str(z["s%d_op" % i])}
         for k in ("alpha", "colour", "shift", "cavity", "bar", "halo", "conc", "peak", "age", "sheen",
                   "alpha_w", "edge_l", "edge_r", "edge_u", "edge_top",          # round L: the water part, the edges
-                  "g", "tone", "mott", "ga"):                                 # round N: the flakes' age, tone (V > 0)
+                  "g", "tone", "mott", "ga",                                  # round N: the flakes' age, tone (V > 0)
+                  "crack", "stain"):                                          # round O: the structural damage (V > 0)
             key = "s%d_%s" % (i, k)
             if key in z.files:
                 rec[k] = z[key].astype(F32)
@@ -530,6 +537,7 @@ class Region:
 
     def __init__(self, box, ppm, shape50):
         x0, y0, x1, y1 = box
+        self.box = (x0, y0, x1, y1)
         self.ppm = float(ppm)
         self.W = int(round((x1 - x0) / P50 * ppm))
         self.H = int(round((y1 - y0) / P50 * ppm))
@@ -649,9 +657,10 @@ def compose(d, plane, box, ppm, clean_only=False, layers=None, salt=7):
         pex = props_extra(d, plane, z, R) if pcode is not None else None
         if pex is not None:
             pex["code_f"] = pcode
+        sp_ = os.path.join(d, "struct_%s.pkl.gz" % plane)            # round O: the structural damage's plan
         A = replay(A, load_steps(d, plane), R, XX, YY, wall, cls, salt, layers=layers, rec=co["rec"],
                    masks={"wall50": wall50, "steel50": st50, "steel": steel, "jz": jz, "props50": pr50, "props": prf,
-                          "props_ex": pex, "vac": vacant_of(d)},
+                          "props_ex": pex, "vac": vacant_of(d), "struct": sp_ if os.path.exists(sp_) else None},
                    extra=ext)
         if jz is not None:                       # round K: the groove's floor (crack, dirt) and the lips' chips
             A = groove_floor(A, d, plane, R, XX, YY, jz, ext, salt)
@@ -1462,6 +1471,18 @@ def _sub_cell(g, ppm):
     return hp.astype(F32)
 
 
+_STRUCT = {}
+
+
+def _struct_plan(path):
+    """Round O: a build's structural plan, loaded once."""
+    if path not in _STRUCT:
+        import wx_struct as ws
+        _STRUCT.clear()
+        _STRUCT[path] = ws.load(path)
+    return _STRUCT[path]
+
+
 def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=None, extra=None):
     """The generator's composite, step by step, at the fine grid with each layer refined."""
     lum = np.array([0.2126, 0.7152, 0.0722], F32)
@@ -1779,6 +1800,31 @@ def replay(A, steps, R, XX, YY, wall, cls, salt, layers=None, rec=None, masks=No
                 extra["peel_a"], extra["peel_pk"] = a, pk          # J11: the flake checks (P3)
                 extra["peel_b"] = wbu[..., 0] if np.ndim(wbu) == 3 else np.full(a.shape, float(wbu), F32)
             A = An.astype(F32)
+            continue
+        if op == "struct":                                # round O: drawn from the plan at this grid, not upsampled
+            import wx_struct as ws
+            sp_ = masks.get("struct") if masks is not None else None
+            if sp_ is not None:
+                x0_, y0_, x1_, y1_ = R.box
+                Ds = ws.draw(_struct_plan(sp_), vac_, R.ppm, (y0_, x0_, y1_, x1_))
+                Ls = ws.layers(Ds)
+                if Ls["alpha"].shape != A.shape[:2]:
+                    raise ValueError("struct grid %s against %s" % (Ls["alpha"].shape, A.shape[:2]))
+            else:                                         # a build without the plan: the 50 px/m drawing, upsampled
+                Ls = {k_: np.clip(bspline_up(R.win(s[k2_]), R.cy, R.cx), 0, 1) for k_, k2_ in
+                      (("alpha", "alpha"), ("cavity", "cavity"), ("bar", "bar"), ("halo", "halo"), ("crack", "crack"),
+                       ("stain", "stain"))}
+                Ls["tone"] = bspline_up(R.win(s["tone"]), R.cy, R.cx)
+                Ls["depth"] = np.zeros(A.shape[:2], F32)
+            for k_ in ("alpha", "cavity", "bar", "halo", "crack", "stain"):   # on this grid's own wall only
+                Ls[k_] = (np.asarray(Ls[k_], F32) * wall).astype(F32)
+            cb = wc.sample("broken", XX, YY, salt + 6, CACHE, R.ppm)
+            g_ = wd.hex_g(tile("streak"), XX, YY, 0.35, salt + 501, ppm_out=R.ppm)   # the bleed's fibres
+            Ls["stain"] = np.clip(Ls["stain"] * np.clip(1.0 + 0.30 * g_, 0.5, 1.5), 0, 0.9)
+            A = ws.paint(A, Ls, body=cb[..., :3])
+            if extra is not None:
+                extra["h"] = extra.get("h", 0.0) - np.asarray(Ls["depth"], F32)
+                extra["struct"] = Ls
             continue
         if op == "damage":
             cb = wc.sample("broken", XX, YY, salt + 6, CACHE, R.ppm)   # round J: the fracture's aggregate

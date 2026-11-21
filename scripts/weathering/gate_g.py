@@ -118,6 +118,11 @@ def rule_G5(cfg, planes, R):
         ppm = p["ppm"]
         near = _dilate(xm, 2) & (jh | jv)                     # joint pixels at the crossing
         ring = (jh | jv) & ~_dilate(xm, int(0.2 * ppm)) & _dilate(xm, int(0.6 * ppm))
+        if "st_brk" in p:                                     # round O: on the wall still there (not fallen cover)
+            nf = ~(np.nan_to_num(p["st_brk"].astype(np.float32)) > 0.5)
+            near, ring = near & nf, ring & nf
+            if near.sum() < 3:
+                continue
         if ring.sum() < 20:
             continue
         r = float(D[near].mean() / max(D[ring].mean(), 1e-4))

@@ -254,10 +254,14 @@ def rule_R6(cfg, planes, R):
         st, M, pl = _geo(p)
         rust = _rusted(p, st)
         labs.append(p["labw"][rust].astype(np.float64))
-        for f in _foot_stains(p):
+        nf = ~(np.nan_to_num(p["st_brk"].astype(np.float32)) > 0.5) if "st_brk" in p else None   # round O: a stain's
+        for f in _foot_stains(p):                             # colour is read on the wall still there
             if f[0] and f[6] is not None:
-                heads.append(p["labw"][f[6]].astype(np.float64))
-                tails.append(p["labw"][f[7]].astype(np.float64))
+                h_, t_ = p["labw"][f[6]], p["labw"][f[7]]
+                if nf is not None:
+                    h_, t_ = h_[nf[f[6]]], t_[nf[f[7]]]
+                heads.append(h_.astype(np.float64))
+                tails.append(t_.astype(np.float64))
     v = {"amount": round(a, 3)}
     ok = True
     lab = np.concatenate(labs) if labs else np.zeros((0, 3))

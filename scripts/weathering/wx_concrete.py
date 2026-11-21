@@ -144,11 +144,18 @@ def stack(kind, cache):
     if kind not in _C:
         os.makedirs(cache, exist_ok=True)
         fn = os.path.join(cache, "conc_%s_v9.npy" % kind)
+        got = None
         if os.path.exists(fn):
-            _C[kind] = np.load(fn)
-        else:
-            _C[kind] = make(kind)
-            np.save(fn, _C[kind])
+            try:
+                got = np.load(fn)
+            except Exception:                            # a file cut short: make it again
+                got = None
+        if got is None:
+            got = make(kind)
+            tmp = os.path.join(cache, "conc_%s_v9.%d.tmp.npy" % (kind, os.getpid()))
+            np.save(tmp, got)
+            os.replace(tmp, fn)                          # whole or not at all: workers start together
+        _C[kind] = got
     return _C[kind]
 
 

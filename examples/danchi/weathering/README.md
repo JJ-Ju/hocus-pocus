@@ -43,6 +43,7 @@ python -I render_player_k.py <build_dir> <out_dir> [--spec view,...] [view ...] 
 python -I pipeline_l.py <tag> [N]       # round L: presets, Decayed and the years-vacant steps, and the rust control on its curve
 python -I pipeline_m.py <tag> [N]       # round M: presets, the rust control on its curve, and rust 1.25 alone (no Decayed)
 python -I pipeline_n.py <tag> [N] [base]  # round N: Decayed and the years-vacant steps (+5, +10) over round M's accepted builds
+python -I pipeline_o.py <tag> [N] [base]  # round O: as round N with the structural damage, plus Decayed at corrosion 0.5 and 1 (sea air)
 ```
 
 `pipeline_k.py` reads `real/<tag>_slots.txt`, when present, as the number of builds at once, so two pipelines can share
@@ -63,6 +64,52 @@ places). `real_planes.py` turns the captures into planes with their features: to
 corner heads, fixings, shelter, flow starts at depth steps, and the construction joints on the
 solid walls. `run_proto.py` holds the build loop and the stand-in planes (`facade_synth.py`) used
 for fast iteration.
+
+## Accepted builds, round O
+
+Rulebook 1.12 (round O), 108 rules. Round O adds structural damage for the vacant years (`wx_struct.py`): cracks along
+the bars, fallen cover with the bars showing, rust bleeding from both. It acts on vacant years only (New to Derelict
+are round M's builds; on the gable at Derelict all 60 saved arrays equal round N's generator's). Accepted in
+pipeline 109, each through the gate (85 single-building rules), the texture checks and the structure rules
+(`gate_o.py`): Derelict + 5, Derelict + 10, Decayed, and Decayed at corrosion 0.5 and 1.0. The years-vacant series
+(Y1, Y2), S1 over 0 / 5 / 10 / 25 years and S7 over the three corrosion settings are accepted.
+
+The evidence (`docs/redesign/research/weathering-decayed-photo-refs.md`, 48 photos; `weathering-damage-gaps.md`):
+inland blocks 15 to 55 years empty show no exposed bar on walls or slab edges; they lose concrete at the roof parapet
+(10-30 % of the run) and carry rust stain bands on slab edges. Hashima, in sea spray, is the harsh end: slab edges
+10-35 % broken, gallery parapets 30-70 % with the bar grid showing, open walls mostly whole. So the default
+(`corrosion` 0) is the inland block and `--corrosion 1` is sea air; between them a build is held inside the two ends'
+envelope and between the two ends' builds.
+
+The generator: a plan of the bars as built (a mesh at 0.2 m in walls and parapets, an edge bar along every slab edge,
+top, sill and jamb), each 0.1 m of bar with a cover depth and a wetness, and from them the vacant year its cover
+cracks and the year it falls (carbonation, or chloride in sea air, reaches the bar after (cover / k) squared years;
+then it rusts while wet). The plan is saved with the build (`struct_<plane>.pkl.gz`) and drawn from vectors at any
+pixel density, so the fine stage draws the same breaks at 5 mm a pixel that the gate measures at 20 mm. Clocks are
+fixed, so a later year only adds. A break's floor is darker and browner than the wall and soaks up rust with age; its
+bars are dark, swollen and a little out of line; rust comes down in tongues below an exposed bar and soaks in round a
+cracked edge bar.
+
+The rules: S1 a later year keeps what an earlier year lost; S2 fallen length by member inside the photo bands; S3 a
+bar shows only where its cover has fallen, and fallen cover shows its bar; S4 the largest break; S5 the open wall
+holds; S6 inland, slab edges are stained more often than broken; S7 harder air never means less loss. Fallen cover is
+left out of the wall A1-A3, D1, G5, G7 and R6 measure, as flakes and chips are. The paint layer is not re-solved
+round the new cracks (doing so moved flakes over the whole wall).
+
+| Fallen, south / north, % | + 5 | + 10 | Decayed | corrosion 0.5 | corrosion 1 |
+|---|---|---|---|---|---|
+| Slab edges (length) | 0.0 / 0.0 | 0.0 / 0.1 | 3.1 / 3.5 | 10.2 / 9.9 | 36.4 / 36.3 |
+| Roof parapet tops (length) | 0.0 / 0.0 | 0.1 / 0.3 | 10.1 / 11.4 | 16.6 / 18.5 | 40.5 / 42.2 |
+| Balcony and gallery parapet tops (length) | 0.0 / 0.0 | 0.0 / 0.0 | 1.3 / 1.3 | 6.8 / 6.5 | 32.1 / 31.4 |
+| Parapet faces (bar length) | 0.0 / 0.0 | 0.0 / 0.0 | 0.4 / 0.3 | 2.3 / 1.3 | 21.8 / 16.2 |
+| Open walls (bar length) | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 0.0 / 0.0 | 1.7 / 1.3 |
+| Slab edges stained | 0.0 / 0.1 | 0.6 / 0.6 | 10.0 / 9.4 | 20.7 / 19.0 | 58.2 / 56.2 |
+| Largest break off the roof, m | 0 / 0 | 0.13 / 0.16 | 0.44 / 0.36 | 0.69 / 0.61 | 1.69 / 2.15 |
+
+Known weak points: the bar mesh keeps its 0.2 m grid; paint runs right up to a break's edge (no ring of lifted paint);
+slab soffits, where most exposed bar belongs, are not among the planes; the silhouette does not change (missing
+chunks are geometry); the rates are tuned to the photo bands; the sea-air end rests on 7 photos of one island; the
+images are the numpy engine mirror, not an engine.
 
 ## Accepted builds, round N
 

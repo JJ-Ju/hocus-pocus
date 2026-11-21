@@ -137,6 +137,8 @@ def local_img(p):
             wall &= ~(np.abs(np.nan_to_num(p["L_wear"].astype(np.float32))) > 1e-4)
         if "L_peeling" in p:               # J26: and the peeling layer's flakes (P1-P3 measure them)
             wall &= ~(np.abs(np.nan_to_num(p["L_peeling"].astype(np.float32))) > 1e-4)
+        if "st_brk" in p:                  # round O: and fallen cover (S2-S5 measure it)
+            wall &= ~(np.nan_to_num(p["st_brk"].astype(np.float32)) > 0.5)
         # the weathering's own local contrast: base paint tones (element to element) do not count
         Y = 1.0 - np.nan_to_num(p["D"].astype(np.float64))
         c["img"], c["ppm"] = wm.local_contrast_D(Y, wall, p["ppm"])

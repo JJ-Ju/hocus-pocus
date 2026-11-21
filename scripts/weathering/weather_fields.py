@@ -2983,6 +2983,11 @@ def layer_cracks(plane, F, cfg, a, key):
 
 
 ARRIS_ONLY = True          # round K: chips and edge wear on arrises only, never on a hidden wall's occlusion line
+STRUCT_ON = True           # round O: the vacant years' structural damage (wx_struct.py): bar-line cracks, fallen cover
+#                            with the bars in it, rust bleed. V > 0 only; cfg["corrosion"] 0 (inland) .. 1 (sea air)
+STRUCT_PEEL = 0.0          # the paint layer is not re-solved round the structural cracks (at 0.6 the solver kept its
+#                            cover by moving flakes over the whole wall: 3-4.5 % of a front's pixels at 10 years vacant)
+STRUCT_CORROSION = None    # a test knob: overrides cfg["corrosion"]
 
 
 def arrises(plane):
@@ -4012,6 +4017,15 @@ def composite(plane, base_rgb, L, rec=None):
         if rec is not None:
             rec.append(("damage", "damage", {"alpha": sub, "colour": subcol, "cavity": cav,
                                                "bar": L["damage"].get("bar")}))
+    if "struct" in L:                                     # round O (V > 0): the vacant years' structural damage
+        import wx_struct as ws
+        A = ws.paint(A, L["struct"])
+        Lm["struct"] = 1 - luminance(ws.paint(base_rgb, L["struct"])) / Y0
+        if rec is not None:
+            rec.append(("struct", "struct", {"alpha": L["struct"]["alpha"], "cavity": L["struct"]["cavity"],
+                                               "bar": L["struct"]["bar"], "tone": L["struct"]["tone"],
+                                               "halo": L["struct"]["halo"], "crack": L["struct"]["crack"],
+                                               "stain": L["struct"]["stain"]}))
     if PROPS_ON and plane.get("props") is not None and np.asarray(plane["props"]).shape == A.shape[:2]:
         pex = {}                                          # round M: the rest and the run-off's weight, for the fine stage
         pr = layer_props(plane, base_rgb, A, L, rec_extra=pex)   # round L: the props carry the wall's dirt and their own runs
@@ -4655,9 +4669,25 @@ class Builder:
         L["crack_repair"] = {"alpha": (cs.rep != 0).astype(F32), "shift": cs.rep}
         marks["cracks"] = mkc
         self.crk[n] = cs
-        al2, _, _ = layer_efflorescence(p, F, cfg, a["efflorescence"], self.key("efflorescence", p), cracks=al)
+        alc = al
+        V_s = float(cfg.get("vacant", 0.0) or 0.0)
+        if STRUCT_ON and V_s > 0 and p.get("depth") is not None and p.get("cls") is not None:   # round O
+            import wx_struct as ws
+            S_ = ws.plan(p, F, cfg, self.key("struct", p), cs=cs, dmg=sub, age=float(cfg.get("age", 60.0)),
+                         since_repair=max(float(self.R) - V_s, 0.0), corrosion=float(
+                             STRUCT_CORROSION if STRUCT_CORROSION is not None else (cfg.get("corrosion", 0.0) or 0.0)))
+            D_ = ws.draw(S_, V_s, p["ppm"])
+            L["struct"] = ws.layers(D_)
+            if not hasattr(self, "struct"):
+                self.struct = {}
+            self.struct[n] = (S_, D_)
+            if STRUCT_PEEL > 0:
+                from weather_measure import gauss as _g
+                rim_ = np.clip(_g((D_["brk"] >= 0.5).astype(F32), 0.03 * p["ppm"]) * 2.0, 0, 1) * (D_["brk"] < 0.5)   # 3 cm round a break
+                alc = np.maximum(al, STRUCT_PEEL * np.clip(crack_alpha(D_["crk_w"]) * (D_["crk"] > 0) + 0.5 * rim_, 0, 0.8)).astype(F32)
+        al2, _, _ = layer_efflorescence(p, F, cfg, a["efflorescence"], self.key("efflorescence", p), cracks=alc)
         L["efflorescence"] = {"alpha": al2}
-        alp, colp, halo = layer_peeling(p, F, cfg, a.get("peeling", 0.0), self.key("peeling", p), cracks=al, effl=al2)
+        alp, colp, halo = layer_peeling(p, F, cfg, a.get("peeling", 0.0), self.key("peeling", p), cracks=alc, effl=al2)
         if alp.any():                                    # round J: paint failure exposing the concrete
             L["peeling"] = {"alpha": alp, "colour": colp, "halo": halo, "conc": p.pop("_peel_conc", None)}
             if p.get("_peel_g") is not None:             # round N (B1, B6): V > 0 only
@@ -4773,6 +4803,9 @@ class Builder:
                 m, base = p["mask"] & np.isin(p["cls"], (1, 2)) & ~p["edges"], self.bases[p["name"]]
             if wear is not None and wear.shape == m.shape:
                 m = m & ~(wear > 0)                        # and the edge layer's chips
+            brk_ = o["layers"].get("struct", {}).get("alpha")
+            if brk_ is not None and brk_.shape == m.shape:
+                m = m & ~(brk_ > 0.5)                      # round O: and fallen cover (rules S2-S5 measure it)
             D = o["D"]
             tone.append(np.clip(D[m], -1.0, 1.0))
             peel = o["layers"].get("peeling", {}).get("alpha")

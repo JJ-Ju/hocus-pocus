@@ -1,6 +1,6 @@
 # Weathering rules
 
-Numeric rules for building weathering, checked by `scripts/weathering/weather_gate.py`. A weathered building is accepted only when every binding rule passes; nothing is shown before that. Version: 1.11 (round N).
+Numeric rules for building weathering, checked by `scripts/weathering/weather_gate.py`. A weathered building is accepted only when every binding rule passes; nothing is shown before that. Version: 1.12 (round O).
 
 Numeric rules for building weathering, measured in facade space (metres) on a darkening map D = 1 - Y_weathered / Y_clean. A configuration is accepted only when every binding rule passes. Origins: U = the user's review notes (review 36), P = measured on the reference photos, L = building physics and the soiling literature, C = craft estimate (to recalibrate with picks).
 
@@ -30,6 +30,7 @@ Numeric rules for building weathering, measured in facade space (metres) on a da
 A control's user-facing steps and the amount each sets. A control's steps look even (L3, the user's round-F rule); where a layer's clock is steep the control follows a curve over it, and the presets keep their own amounts.
 
 - **rust**: 0 -> 0, 0.2 -> 0.25, 0.4 -> 0.38, 0.6 -> 0.51, 0.8 -> 0.75, 1 -> 1. Round L: the coat fails along the bars' edges mostly between rust 0.25 and 0.75 (the research's clock), so the curve spreads that range over the control's middle; piecewise linear between the points. It ends at rust 1.0, the standards' worst class (Ri5); years vacant carry rust past it (Decayed 1.24). Typical (0.23) sits at 0.18 on it, Worn (0.30) at 0.28, Derelict (0.61) at 0.69.
+- **corrosion**: 0 -> 0, 0.5 -> 0.5, 1 -> 1. Round O: how hard the air is on the bars while the block stands vacant. 0 an inland block (the default), 1 sea air (Hashima). It moves the structural layer only; it acts with years vacant > 0. Slab edges fallen at 25 years (south / north), %: 3.1 / 3.5 at 0, 10.2 / 9.9 at 0.5, 36.4 / 36.3 at 1.
 
 ## Amount tables
 
@@ -749,6 +750,54 @@ Origins: U the user's review notes, P measured on the reference photos, L buildi
 - Pass: decay on >= 60 % of the painted wall; spalls on <= 10 %
 - Origin: U (round K: Decayed as 'Derelict + 25 years'); L (docs/redesign/research/decayed-preset-evaluation.md §1.5: 70-95 % of the painted wall shows decay at Decayed while spalls stay 3-10 %; demolition-scale loss breaks the user's rule that damage fits its story); C
 
+
+### Structure
+
+**S1. Fallen cover stays fallen**
+
+- Measure: between the years-vacant steps, per plane: the share of the earlier step's fallen cover (break alpha 0.5 or more) still fallen at the later step
+- Pass: >= 98 % at every step
+- Origin: L3 (a later year only adds); C
+
+**S2. How much cover has fallen, by member and by the air**
+
+- Measure: per plane, the fallen share of bar length by member (members of 20 m or more): slab edges, the roof parapet's top, balcony and gallery parapet tops, parapet faces, open walls
+- Pass: at 25 years vacant, inland (corrosion 0): slab edges <= 5 %, roof parapet top 3-30 %, parapet tops <= 5 %, parapet faces <= 1 %, open walls <= 0.2 %. Sea air (corrosion 1): slab edges 10-45 %, roof parapet top 20-80 %, parapet tops 10-70 %, parapet faces 5-70 %, open walls 0.2-4 %. Between the two a build lies within both ends' envelope (S7 holds it between the ends' builds). Before 25 years only the upper ends apply, in proportion to the years
+- Origin: U (round N: 'carry on with the structural damage phase', with reference research); M (docs/redesign/research/weathering-decayed-photo-refs.md: 48 dated photos of vacant concrete housing; mild and inland blocks 15-55 years empty, Hashima as the sea-air bound); L (docs/redesign/research/weathering-damage-gaps.md: cover depths, spall sizes, carbonation and chloride clocks). Photos: 0 of about 45 slab edges broken on mild sites [P 22-29]; roof parapet capping lost over 10-30 % of the run at a snow site [P 7-9]; Hashima's slab edges 10-35 % [P 30, 34], No. 31's gallery parapets 30-70 % [P 33], walls 0.5-4 % per face [P 30, 31]
+
+**S3. A bar shows where its cover has fallen, and nowhere else**
+
+- Measure: per plane: the share of drawn bar outside fallen cover; from 10 years vacant and where at least 10 segments (a metre of bar) have fallen, the share of fallen segments with their bar drawn within a pixel
+- Pass: <= 2 % of the bar outside; >= 70 % of fallen segments show their bar
+- Origin: L (docs/redesign/research/weathering-damage-gaps.md: cover delaminates at the bar's plane, so the piece leaves the bar in sight; a bar never shows through sound cover)
+
+**S4. The largest break**
+
+- Measure: per plane: the largest connected break's equivalent diameter, on the roof parapet and off it
+- Pass: inland: <= 0.6 m off the roof parapet, <= 1.5 m on it. Sea air at 25 years: 0.3-7 m. Between: the envelope
+- Origin: M (docs/redesign/research/weathering-decayed-photo-refs.md: mild sites lose pier and corner tops of 0.3-0.5 m and roof capping in chunks of 0.5-1.5 m [P 7, 8, 26]; Hashima: a 2.0 x 1.6 m wall patch, a 7 m parapet run [P 31, 33])
+
+**S5. The open wall mostly holds**
+
+- Measure: per plane: the share of open wall (concrete more than 0.15 m from a thin member) fallen
+- Pass: inland <= 1 %; sea air <= 4 %
+- Origin: M (docs/redesign/research/weathering-decayed-photo-refs.md: no wall-plane hole or exposed bar in any mild photo; Hashima's walls 0.5-4 % per face)
+
+**S6. Inland: stain, not loss**
+
+- Measure: inland at 25 years, per front: the share of slab-edge length with rust stain (opacity 0.08 or more within 6 cm of the edge bar) against the share fallen
+- Pass: stained >= 1.5 x fallen and >= 3 %
+- Origin: M (docs/redesign/research/weathering-decayed-photo-refs.md: on mild sites the slab edges and parapets 'show stain, not loss': a brown band along a slab edge under the rail feet, no break [P 23, 25, 29])
+
+
+### Controls
+
+**S7. Harder air, more loss**
+
+- Measure: builds of one block that differ in corrosion only (0, 0.5, 1): each member's fallen share and the open wall's, in rising order of corrosion
+- Pass: no share falls by more than 0.3 points from one step to the next
+- Origin: L3; C (no photo fixes a band between the inland block and Hashima, so the middle is held between its ends)
+
 ## Revisions
 
 Each change to a rule after it was first written, with the evidence for it.
@@ -916,6 +965,15 @@ Each change to a rule after it was first written, with the evidence for it.
 - **E1**: bay to bay, the unit bays beside a stair core are compared about their own mean: the offset between them and the other unit bays is taken out before neighbours are correlated. Those bays hold the inside corner that G7 asks to be dirtier and, from round N, greener than the open wall, and E1 asked them to match their neighbours: as the corners filled, the offset grew (local dirt +0.022 at Worn, +0.028 at Derelict, +0.040 at pipeline 104's Decayed, +0.09 with the corner feet's growth) and the north front's bay-to-bay correlation fell 0.32 / 0.30 / 0.24 and then to 0.05 with G7's growth clause met (roundN/p2/lead: with the corner feet's growth off it reads 0.25). With the offset out the same nine pairs read 0.60 / 0.53 / 0.36 (north) and stay 0.45-0.65 on the south front, Kept to Derelict; a bay that differs from its neighbours storey by storey still lowers it. Final builds: north 0.531 / 0.411 / 0.395 / 0.338.
 - **A2 D1 (cell sample)**: a cell of the composite counts when a quarter of it is measured wall (it was half). The flakes are masked out of D_local (J26). At Decayed 27 % of the paint has flaked and, at one half, the south front kept 19 of its 180 4 m cells, all on the two blank stair cores (Worn 115, Derelict 100, 5 / 10 years vacant 77 / 69; the north front 142 -> 75): the rule judged 'bay to bay' on cells with no bay in them. At a quarter the sample holds (south 160 / 158 / 157 / 155 / 127). On the cells of pipeline 104 the south front's top fifth then holds 0.282 and the north's 0.288 at Decayed (0.264 and 0.274 on the cores' sample); Kept to Derelict stay inside both rules (D1 4 m 0.298-0.378, A2 P10 0.47-0.64, min 0.38-0.48; re-gated). A cell a quarter measured is still 2,500 blocks of 4 cm (roundN/p2/lead).
 - **D1 N5 I3 (generator)**: while vacant the open wall's fine marks merge and the deposit settles more in the zones (inside corners, seam crossings, the foot, under the top), and a thick deposit's colour levels off toward a dark neutral. Pipeline 104's Decayed was evenly dirty: the top fifth of 4 m cells held 0.282 (south) and 0.288 (north) of the local dirt (floor 0.28; Derelict 0.309 and 0.332), where real facades keep their large-scale contrast over decades while fine marks widen and merge (docs/redesign/research/decayed-facade-evidence.md 1.3); drip edges' b* rose 3.07 / 3.60 / 3.97 / 4.75 (band 1-4) and the north front's colour spread to 4.28 (photo walls up to 3.9, band 4.0) because the tint grew in step with the amount, while settled deposits are dark and near neutral (L* about 30). A stronger form (the film's pattern following the large tone patches) reached more but drew hard brown blotches on the stair cores and was dropped on the look (the lead's review, roundN/p2/lead). The amounts are craft values. Final builds at 25 years: 4 m cells south 0.326, north 0.309; drip edges' b* 3.21; north colour spread 2.81 (roundN/p2/d/NOTES.txt).
+- **S1-S7 (generator)**: new layer for the vacant years (wx_struct.py): a plan of the bars (mesh at 0.2 m, an edge bar along every arris) with a clock per 0.1 m of bar, drawn from vectors at any pixel density: bar-line cracks, fallen cover with the bars in it, rust bleed. Round N's Decayed aged the surface only. The clock: carbonation (or chloride in sea air) reaches a bar after (cover / k) squared years; from then it rusts while wet; the cover cracks and later falls. Cover, wetness and chance vary by place; clocks are fixed by the plan, so later years only add (S1). The earlier notes' Decayed damage targets (rH K12-K21, rD 1.4) describe Hashima; the photo set shows mild and inland blocks 15-55 years empty with no exposed bar on walls or slab edges (docs/redesign/research/weathering-decayed-photo-refs.md). Final builds, fallen share at 25 years south / north, %: slab edges 3.1 / 3.5 (inland), 10.2 / 9.9 (0.5), 36.4 / 36.3 (sea air); roof parapet top 10.1 / 11.4 / 16.6 / 18.5 / 40.5 / 42.2; parapet faces 0.4 / 0.3 / 2.3 / 1.3 / 21.8 / 16.2; open walls 0.0 / 0.0 / 0.0 / 0.0 / 1.7 / 1.3. At 5 and 10 years inland: slab edges 0.0 / 0.0 and 0.0 / 0.1.
+- **A1-A3 D1 G5 G7 R6 (domain)**: fallen cover is left out of the wall these rules measure, as flakes and chips are. They read dirt, streaks and rust stains on the wall that is there; broken concrete has its own rules (S2-S5). Pipeline 107's sea-air build failed G5 (south k 1.147, floor 1.15), R6 (stain heads' hue 64.2, band 48-62) and G7 (south recess k 1.078, floor 1.1) with 6.4-6.7 % of the fronts fallen; with only the fallen pixels given round N's values the three read 1.177, 57.9 and 1.204 (round N's Decayed: 1.213, 57.7, 1.22). Final sea-air build: G5 south k 1.219, R6 head hue 57.9, G7 south recess k 1.24.
+- **S2 S4 (between the ends)**: a build between inland and sea air is held within both ends' envelope and between the ends' builds (S7); the draft interpolated the bands linearly. The linear lower ends were an assumption with no photo behind it: pipeline 107's half-way build had parapet faces fallen 2.3 / 1.3 % against an interpolated floor of 2.5 % and open walls 0.01 % against 0.1 %, while slab edges (10 %) sat near the geometric middle of its ends (3.3 and 36 %). Final builds: S7's largest drop 0.0 points.
+- **S6 (measure)**: the stain is looked for on the slab edge, within 6 cm of the edge bar either way (the draft looked below the arris only). Below a slab edge's arris there is air: the draft's measure could only see a stain where a wall stood below. With it, pipeline 107's inland north front read 4.0 % stained against 3.5 % fallen. Rust also soaks into the concrete round a cracked edge bar now (the photos' brown band on a slab edge with no loss). Final inland build: stained 10.0 / 9.4 %, fallen 3.1 / 3.5 % (south / north).
+- **S3 (generator)**: a bar's segment lies on the surface at its own place (it took its bar's surface). A bar runs on past a joint or a bay line; pieces, cracks and bleed are clipped to their segment's surface, so segments past the joint drew nothing: on pipeline 107's inland north front 37 % of fallen slab-edge segments and 27 % of fallen parapet-top segments had no break (shown share 0.82; at 10 years 3 of 9). 8,223 of the north front's 226,307 segments changed surface. Final builds, fallen segments showing their bar: inland 0.97 / 0.97, sea air 0.99 / 0.99 (south / north).
+- **S3 (sample)**: the share of fallen segments showing their bar is measured where at least 10 segments (a metre of bar) have fallen. A share of three is noise: pipeline 109's 10-year south front had 3 fallen segments, 2 showing their bar (0.67, floor 0.70). The third is a bar of the inner family under a patch 0.6 years old; the break reaches the inner family as the patch deepens over its first years, which is the design (inner bars under patches of 2 years or more: 78 of 79 shown on the Decayed south front, 4,712 of 4,725 in sea air). The floor stays at 70 %; every plane with a sample reads 0.88 or more (the Decayed gable, 24 segments, the lowest).
+- **M1 (generator)**: a break's antialiased edge is drawn only where cover has fallen in the pixel or beside it. The edge's opacity came from the clock's slope. Where the clock jumps (a slab edge against its wall) the slope is huge, and a faint break (opacity under 0.5) was drawn along every slab edge with nothing fallen near it: 1.4 % of the north front at 10 years, 97.9 % of the pixels whose darkening differed from round N's 10-year build, median darkening 0.045. It greyed the light growth along the slab edges: M1's dirt-band share went 8.3 -> 10.7 % (ceiling 10) in pipelines 107 and 108. (The lead first blamed the paint coupling below; the 108 build, with that coupling off and the flaking layer equal to round N's on every pixel, failed at the same 10.7 %.) Final 10-year build: M1 dirt band 8.2 %.
+- **P1 (generator)**: the paint layer is not re-solved round the structural cracks and breaks. The draft passed the new cracks to the flaking layer as crack weight. That layer is solved to a cover, so it kept its cover by moving flakes over the whole wall: against round N's 10-year build the flaking layer differed on 4.5 % of the south front's pixels and 3.0 % of the north's with under 0.01 % of the wall cracked or stained, and it would have moved flakes between the air control's steps. With the coupling off the flaking layer equals round N's on every pixel (pipeline 108's 10-year north front).
+- **S2-S5 (look)**: a break's floor is darker and browner than the wall, rough, rust-soaked with age; its bars are dark, swollen and a little out of line; its edge is ragged; below an exposed bar the rust comes down in tongues. The lead's review of pipeline 107's close-ups: the bars read as a thin bright orange grid on a smooth pale floor with stepped block edges. The photos: Hashima No. 31's parapets, 'the old spall floor is darker than the intact parapet (#6c6268 against #c3b6ba)', bars dark [P 33]; a corner column's bars red-brown with an orange stain fanning 0.3-1 m below [P 35]. Craft values (tone, grain, the bars' swell and offset).
 
 ## Running the gate
 
