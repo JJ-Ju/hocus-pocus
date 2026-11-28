@@ -19,6 +19,14 @@ Three companion skills do the deep work at piece level:
   where weathering goes (revealed against the tiling detail), budgets, and the engine-mirror
   preview. Read it before Phase 6 (facade) and whenever a texture would be unique to one piece.
 
+A fourth, **`procedural-destruction`**, covers making the result breakable in an engine (solids,
+pre-damage, fracture, Chaos). Destruction is a stage of the generator, fed by its pieces, UVs and
+materials; its SKILL.md opens with what went wrong when a slice was rebuilt beside the generator.
+
+**After a context reset, load all of these again and read the generator's README before building
+anything.** The first destruction slice was built without them, and ignored texture sets, kit pieces
+and an engine recipe that were already on disk.
+
 **Load the companion skills with the Skill tool, and read these files before the phase that
 needs them.** Most of the realism guidance lives in their references, not in their SKILL.md
 files. In the review-31 test, an agent that read only the SKILL.md files skipped the mesh
