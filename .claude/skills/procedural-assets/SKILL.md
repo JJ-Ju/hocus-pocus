@@ -21,11 +21,11 @@ Three companion skills do the deep work at piece level:
 
 A fourth, **`procedural-destruction`**, covers making the result breakable in an engine (solids,
 pre-damage, fracture, Chaos). Destruction is a stage of the generator, fed by its pieces, UVs and
-materials; its SKILL.md opens with what went wrong when a slice was rebuilt beside the generator.
+materials; it never rebuilds the asset beside the generator.
 
-**After a context reset, load all of these again and read the generator's README before building
-anything.** The first destruction slice was built without them, and ignored texture sets, kit pieces
-and an engine recipe that were already on disk.
+**After a context reset or a change of task, load all of these again and read the generator's README
+before building anything.** Work started without them falls back to primitives and ignores texture
+sets, kit pieces and engine recipes that already exist.
 
 **Load the companion skills with the Skill tool, and read these files before the phase that
 needs them.** Most of the realism guidance lives in their references, not in their SKILL.md

@@ -126,7 +126,7 @@ Simulate against the assembled context, or every corner looks exposed. Under 1 s
   wet lines and runs downstream. On members (rails, posts, balusters) prefer first-arrival time
   along the steel from the wet parts (feet, joints, the top rail's face), fastest downward and
   slowest upward, and cut it at each step's rusted share: see
-  `docs/redesign/research/weathering-rust-water.md` and `scripts/weathering/rust_flow.py`.
+  `docs/redesign/research/weathering-rust-water.md` and `examples/danchi/weathering/generator/rust_flow.py`.
 
 **(g) Peeling paint (Paquette 2002).** On a UV grid or a remesh:
 - fields: stress, crack strength (lowered by wetness, edges and rust), and adhesion;

@@ -31,7 +31,7 @@ headless and write correct files.
   opacity tiers, scale levels, coverage by age and upkeep, growth by wetness class, mark colour
   families, rust by grade that follows the water along the members (feet and joints first, runs
   down the uprights, stains on the concrete below), cracks, spalls and edges, and the gate in
-  `scripts/weathering/`
+  `examples/danchi/weathering/generator/`
   that a weathered building passes before anyone reviews it.
 
 This file only summarises them. Only when the brief asks for a painted or anime-background look,

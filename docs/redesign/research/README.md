@@ -1,8 +1,8 @@
 # Research notes
 
 Research behind the skills (`.claude/skills/`) and the danchi weathering rulebook
-(`scripts/weathering/weather_rules.json`, rendered as
-`.claude/skills/procedural-materials/references/weathering-rules.md`). Each note cites its sources
+(`examples/danchi/weathering/generator/weather_rules.json`, rendered as
+`examples/danchi/docs/weathering-rules.md`). Each note cites its sources
 and tags its claims: S or L sourced, M measured, I inferred, C a craft estimate, P from photos,
 U from the user's reviews.
 

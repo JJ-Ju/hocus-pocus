@@ -67,7 +67,7 @@ Times are local, 2026-10-27/28.
   `tex_build.py` OUTDIR and `cop_lib.py` from the `hp-r6` worktree, `piece_bal_front.py` SKILL
   from `hp-r6`. The asset's `tex_dir` default is `$HIP/../tex` (only right when the hip is in
   `work/`).
-- Looked at the round-6 evidence (`docs/redesign/evidence/danchi-v6/04_building_view.jpg`,
+- Looked at the round-6 evidence (`examples/danchi/docs/evidence/danchi-v6/04_building_view.jpg`,
   `02_golden_bay.jpg`) and the reference photos (`refs/img/`, a contact sheet of the 13 end and
   facade photos). Typical 35–50-year blocks (end_01, end_05, end_06, facade_02, weathering_02)
   stay light at distance but carry grey mottling on the end walls, dark runs from the gable top

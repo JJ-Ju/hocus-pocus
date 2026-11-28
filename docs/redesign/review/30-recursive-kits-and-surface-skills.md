@@ -18,7 +18,7 @@ up. Mesh damage and materials also became skills of their own.
 
 Same brief as review 29, run in a fresh `claude -p` session with HocusPocus 2.1. All three
 skills triggered on their own; the procedural-assets skill was loaded before the first
-Houdini call. Its log is `30-logs-danchi-v2.md`.
+Houdini call. Its log is `../../../examples/danchi/docs/review/30-logs-danchi-v2.md`.
 
 | | Review 29 | Review 30 |
 |---|---:|---:|
@@ -32,19 +32,19 @@ The agent followed the new phases in order, and the evidence images are named af
 skeleton, golden piece, golden bay with lit and grayscale iterations, kit sheet, facade,
 building, LOD value match, variation, night, damage, texture maps.
 
-![golden piece](../evidence/danchi-v2/02_golden_piece_closeup.jpg)
-![golden bay](../evidence/danchi-v2/03_golden_bay_lit.jpg)
-![corridor](../evidence/danchi-v2/13_corridor_closeup.jpg)
-![facade](../evidence/danchi-v2/05_facade_across_street.jpg)
-![building](../evidence/danchi-v2/06_building_south_east.jpg)
-![variation](../evidence/danchi-v2/08_variation_9_seeds_se.jpg)
-![night](../evidence/danchi-v2/09_night_south.jpg)
-![damage](../evidence/danchi-v2/12_damage_corner.jpg)
-![maps](../evidence/danchi-v2/14_texture_maps.jpg)
+![golden piece](../../../examples/danchi/docs/evidence/danchi-v2/02_golden_piece_closeup.jpg)
+![golden bay](../../../examples/danchi/docs/evidence/danchi-v2/03_golden_bay_lit.jpg)
+![corridor](../../../examples/danchi/docs/evidence/danchi-v2/13_corridor_closeup.jpg)
+![facade](../../../examples/danchi/docs/evidence/danchi-v2/05_facade_across_street.jpg)
+![building](../../../examples/danchi/docs/evidence/danchi-v2/06_building_south_east.jpg)
+![variation](../../../examples/danchi/docs/evidence/danchi-v2/08_variation_9_seeds_se.jpg)
+![night](../../../examples/danchi/docs/evidence/danchi-v2/09_night_south.jpg)
+![damage](../../../examples/danchi/docs/evidence/danchi-v2/12_damage_corner.jpg)
+![maps](../../../examples/danchi/docs/evidence/danchi-v2/14_texture_maps.jpg)
 
 ## Did quality improve?
 
-**Up close, clearly.** Compared with review 29's close-up (`evidence/danchi/03_closeup_balconies.jpg`):
+**Up close, clearly.** Compared with review 29's close-up (`examples/danchi/docs/evidence/danchi/03_closeup_balconies.jpg`):
 
 - Surfaces carry real material. Review 29's walls were flat colour with repeated vertical
   stripes; now they carry Copernicus spray-tile paint, with formed concrete at the joints.

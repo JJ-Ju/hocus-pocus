@@ -1,7 +1,7 @@
 #!/bin/sh
 # sweep_grime_fine.sh <tag> <gains> : the grime (soiling) control at 0.1-0.6 in 0.1 steps, the range the
 # rules accept around Typical's own amount (0.38); 0.75 and up failed D1/F3, 0 failed A2/D1.
-GATE=../../../scripts/weathering/weather_gate.py
+GATE=generator/weather_gate.py
 OUT=${WX_OUT:-builds}
 mkdir -p $OUT
 tag=$1; gains=$2

@@ -30,7 +30,7 @@ L = []
 w = L.append
 w("# Weathering rules")
 w("")
-w("Numeric rules for building weathering, checked by `scripts/weathering/weather_gate.py`. A weathered "
+w("Numeric rules for building weathering, checked by `examples/danchi/weathering/generator/weather_gate.py`. A weathered "
   "building is accepted only when every binding rule passes; nothing is shown before that. Version: %s." % R["version"])
 w("")
 w(R["about"])

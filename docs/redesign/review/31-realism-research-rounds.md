@@ -43,11 +43,11 @@ It also showed what was still wrong:
 - trees were faceted blobs;
 - the micro grain was the same everywhere.
 
-![hero](../evidence/danchi-v3/10_hero_street.jpg)
-![bay](../evidence/danchi-v3/03_golden_bay_9m.jpg)
-![facade](../evidence/danchi-v3/04_facade_35m_gate.jpg)
-![cause field](../evidence/danchi-v3/05_cause_field_south.jpg)
-![damage](../evidence/danchi-v3/06_damage_spall_rust.jpg)
+![hero](../../../examples/danchi/docs/evidence/danchi-v3/10_hero_street.jpg)
+![bay](../../../examples/danchi/docs/evidence/danchi-v3/03_golden_bay_9m.jpg)
+![facade](../../../examples/danchi/docs/evidence/danchi-v3/04_facade_35m_gate.jpg)
+![cause field](../../../examples/danchi/docs/evidence/danchi-v3/05_cause_field_south.jpg)
+![damage](../../../examples/danchi/docs/evidence/danchi-v3/06_damage_spall_rust.jpg)
 
 ## Round 4
 
@@ -129,7 +129,7 @@ the wall chip starts as a hard-edged strip. Both are written into the skill as t
 ## Round-4 run (danchi v4)
 
 184 min, $43, 225 HocusPocus calls (5 errors), 70 `houdini_python`, 85 looks. Log:
-`31-logs-danchi-v4.md`.
+`../../../examples/danchi/docs/review/31-logs-danchi-v4.md`.
 
 **What improved:**
 - **Context props.** Trees have trunks, branching and leaf clusters with gaps, a direct result
@@ -151,12 +151,12 @@ the wall chip starts as a hard-edged strip. Both are written into the skill as t
 - **Colour.** The walls are a saturated, over-bright cream. The surfaces read less realistic than
   in v3, even though presentation and context improved.
 
-![hero](../evidence/danchi-v4/01_hero_street.jpg)
-![bay](../evidence/danchi-v4/02_golden_bay_close.jpg)
-![corridor](../evidence/danchi-v4/04_corridor_bay_close.jpg)
-![gable](../evidence/danchi-v4/05_gable_number.jpg)
-![variation](../evidence/danchi-v4/07_variation_9up.jpg)
-![cause field](../evidence/danchi-v4/12_cause_field.jpg)
+![hero](../../../examples/danchi/docs/evidence/danchi-v4/01_hero_street.jpg)
+![bay](../../../examples/danchi/docs/evidence/danchi-v4/02_golden_bay_close.jpg)
+![corridor](../../../examples/danchi/docs/evidence/danchi-v4/04_corridor_bay_close.jpg)
+![gable](../../../examples/danchi/docs/evidence/danchi-v4/05_gable_number.jpg)
+![variation](../../../examples/danchi/docs/evidence/danchi-v4/07_variation_9up.jpg)
+![cause field](../../../examples/danchi/docs/evidence/danchi-v4/12_cause_field.jpg)
 
 **Skill fixes from this run:**
 - `procedural-assets` now says to load both companion skills, and lists which reference to read

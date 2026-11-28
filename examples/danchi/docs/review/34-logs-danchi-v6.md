@@ -1,6 +1,6 @@
 # Logs: danchi v6 (round 6)
 
-The round-6 agent's own log and README, copied verbatim from the run folder. Evidence is in `docs/redesign/evidence/danchi-v6/`.
+The round-6 agent's own log and README, copied verbatim from the run folder. Evidence is in `examples/danchi/docs/evidence/danchi-v6/`.
 
 ## log.md
 

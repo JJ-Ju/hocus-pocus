@@ -2,7 +2,7 @@
 # sweeps_all.sh <tag> <gains gs,ga,k> : the four control sweeps on the real building at fixed gains
 # (from the accepted Typical), four builds at a time; each step gated with --sweep, then each
 # sweep's series rules (L1, L2, and K2 for damage).
-GATE=../../../scripts/weathering/weather_gate.py
+GATE=generator/weather_gate.py
 OUT=${WX_OUT:-builds}
 mkdir -p $OUT
 tag=$1; gains=$2

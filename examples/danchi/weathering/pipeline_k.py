@@ -1,4 +1,4 @@
-"""Round-K pipeline (pipeline_j's, with the round-K generator in scripts/weathering): the presets (New, Kept, Typical, Worn, Derelict)
+"""Round-K pipeline (pipeline_j's, with the round-K generator in examples/danchi/weathering/generator): the presets (New, Kept, Typical, Worn, Derelict)
 and the rust sweep at Typical's solved gains, which starts as soon as Typical is built instead of after every preset.
 Every build is gated as it finishes and its texture checks run; a build is accepted only when both pass. Then the
 series rules over the accepted steps and the page spec.

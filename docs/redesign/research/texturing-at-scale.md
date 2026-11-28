@@ -519,7 +519,7 @@ density table, mask packing, the edge rule, engine decal limits, budget maths an
 41. Epic, UE 5.7 release notes (snippet): https://dev.epicgames.com/documentation/unreal-engine/unreal-engine-5-7-release-notes
 42. Unreal forum, PerInstanceCustomData and HISM (snippet): https://forums.unrealengine.com/t/perinstancecustomdata-not-working-in-hism/465717
 
-**Repo** ("repo" in the tags): `scripts/weathering/weather_fields.py` (`material_map`, `composite`),
+**Repo** ("repo" in the tags): `examples/danchi/weathering/generator/weather_fields.py` (`material_map`, `composite`),
 `closeup.py` and `material.py`; `examples/danchi/tex/round_e/*_meta.json`; `examples/danchi/README.md`
 (engine notes, decal counts, limits); `docs/redesign/research/weathering-grid-breakup.md` (§1.1, §5);
 `.claude/skills/procedural-materials/references/layering.md` and `concrete.md`. The maths scripts

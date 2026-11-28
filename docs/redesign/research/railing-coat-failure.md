@@ -1,6 +1,6 @@
 # How a painted steel railing fails: edges first, steel before rust, tops most
 
-Date: 2026-11-08. For `scripts/weathering/rust_flow.py` (the coat's failure along the uprights' arrises and the top
+Date: 2026-11-08. For `examples/danchi/weathering/generator/rust_flow.py` (the coat's failure along the uprights' arrises and the top
 rail's top), `wx_hires.py` (their placement at the player's 1:1 view) and the rulebook (R7, R8, R10, R12, R12c), at
 rulebook 1.8 (12abbaa). The user's round-K notes on the rails: "the rusting should be more substantial, and
 especially on the edges of each bar facing the outside. Also, still needs more exposed. The metal gets exposed before
@@ -432,13 +432,13 @@ B5.7 How to tell runoff from direct corrosion:
 
 | # | Action | Status |
 |---|---|---|
-| 1 | The coat's failure along the uprights' arrises as its own clock and layer, its failed length by rust amount from B1.4 | done (`scripts/weathering/rust_flow.py` `edge_T`, `edge_cuts`, `edge_maps`, EDGE_SHARE; rule R12, rulebook 1.9) |
-| 2 | Exposed steel inward of the rust: the rust front lagging the failure front, widths capped so paint stays as islands at Decayed (B4.2, B4.4) | done (`scripts/weathering/rust_flow.py` EDGE_LAG, EDGE_LOSS, EDGE_LOSS_MAX, EDGE_RS; R12's areas by preset, R7's exposed-steel bands) |
-| 3 | At the player's view: rust at the arris, exposed steel inward, paint in the middle, ragged boundaries | done (`scripts/weathering/wx_hires.py` `_edge_member`; rule R12c) |
-| 4 | The top rail's top face as a second coat-failure domain (B2.1, B2.3, B4.3), its band held down the rail at the fine grid | done (`scripts/weathering/rust_flow.py` TOPFACE, TOPF_*; `scripts/weathering/wx_hires.py` RAIL_TOPHOLD, RAIL_WIDE; R10's top row) |
+| 1 | The coat's failure along the uprights' arrises as its own clock and layer, its failed length by rust amount from B1.4 | done (`examples/danchi/weathering/generator/rust_flow.py` `edge_T`, `edge_cuts`, `edge_maps`, EDGE_SHARE; rule R12, rulebook 1.9) |
+| 2 | Exposed steel inward of the rust: the rust front lagging the failure front, widths capped so paint stays as islands at Decayed (B4.2, B4.4) | done (`examples/danchi/weathering/generator/rust_flow.py` EDGE_LAG, EDGE_LOSS, EDGE_LOSS_MAX, EDGE_RS; R12's areas by preset, R7's exposed-steel bands) |
+| 3 | At the player's view: rust at the arris, exposed steel inward, paint in the middle, ragged boundaries | done (`examples/danchi/weathering/generator/wx_hires.py` `_edge_member`; rule R12c) |
+| 4 | The top rail's top face as a second coat-failure domain (B2.1, B2.3, B4.3), its band held down the rail at the fine grid | done (`examples/danchi/weathering/generator/rust_flow.py` TOPFACE, TOPF_*; `examples/danchi/weathering/generator/wx_hires.py` RAIL_TOPHOLD, RAIL_WIDE; R10's top row) |
 | 5 | R10's "top last" and its origin's claim (thickest film, rain-washed) replaced | done (rulebook 1.9 R10 and its revision; `scripts/skill_lint.py` entry) |
-| 6 | Runs narrower and judged by opacity (B5.3-B5.5) | done (`scripts/weathering/rust_flow.py` RUN_W0_L, RUN_WMIN_L; R8's opacity clause) |
-| 7 | The lowest 10-15 cm of each baluster (B2.2) and the bottom joints fail early | done (`scripts/weathering/rust_flow.py` edge onsets at the bottom joints and feet, C_EDGE) |
-| 8 | Old edge rust dark, fresh at its front (B3.2-B3.5) | done (`scripts/weathering/rust_flow.py` EDGE_DARK, EDGE_FRESH; R9 judges the water rust, R12c the exposed steel's colour) |
+| 6 | Runs narrower and judged by opacity (B5.3-B5.5) | done (`examples/danchi/weathering/generator/rust_flow.py` RUN_W0_L, RUN_WMIN_L; R8's opacity clause) |
+| 7 | The lowest 10-15 cm of each baluster (B2.2) and the bottom joints fail early | done (`examples/danchi/weathering/generator/rust_flow.py` edge onsets at the bottom joints and feet, C_EDGE) |
+| 8 | Old edge rust dark, fresh at its front (B3.2-B3.5) | done (`examples/danchi/weathering/generator/rust_flow.py` EDGE_DARK, EDGE_FRESH; R9 judges the water rust, R12c the exposed steel's colour) |
 | 9 | Inward arrises and inward faces (B1.4, B2.1: sheltered, 0.4-1.0x) | parked (the elevation shows the outward faces only; revisit with the member export, member-rust-and-geometry-aware-wear action 6) |
 | 10 | Wear patches from hands and futons on the top rail (B2.7) | parked (a craft estimate with no data; revisit when a review asks for the hand zone) |

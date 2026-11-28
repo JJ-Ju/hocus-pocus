@@ -61,7 +61,7 @@ def main():
     run_jobs(jobs, n)
     pres = ["real/R%s_%s" % (tag, k) for k in ("new", "kept", "typical_s1", "worn", "neglected")]
     ser = "real/%s_presets_series.json" % tag
-    r = subprocess.run([PY, "-I", os.path.join("..", "..", "..", "scripts", "weathering", "weather_gate.py"), "series", "presets"] + pres + ["--json", ser], cwd=HERE, capture_output=True, text=True)
+    r = subprocess.run([PY, "-I", os.path.join("generator", "weather_gate.py"), "series", "presets"] + pres + ["--json", ser], cwd=HERE, capture_output=True, text=True)
     print("presets series:", (r.stdout.strip().splitlines() or ["?"])[-1], flush=True)
     spec = {"tag": tag, "gains": gains, "presets": {k: "real/R%s_%s" % (tag, k2) for k, k2 in
                                                      (("new", "new"), ("kept", "kept"), ("typical", "typical_s1"), ("worn", "worn"), ("neglected", "neglected"))},
@@ -77,7 +77,7 @@ def main():
             ok, f = accepted(d)
             (ok_dirs.append(d), ok_vals.append(float(v))) if ok else bad.append((v, f))
         sser = "real/S%s_%s_series.json" % (tag, key)
-        r = subprocess.run([PY, "-I", os.path.join("..", "..", "..", "scripts", "weathering", "weather_gate.py"), "series", "sweep:" + layer] + ok_dirs + ["--json", sser],
+        r = subprocess.run([PY, "-I", os.path.join("generator", "weather_gate.py"), "series", "sweep:" + layer] + ok_dirs + ["--json", sser],
                            cwd=HERE, capture_output=True, text=True)
         line = (r.stdout.strip().splitlines() or ["?"])[-1]
         print("%s steps %s rejected %s series: %s" % (key, ok_vals, bad, line), flush=True)

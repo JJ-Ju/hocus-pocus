@@ -10,7 +10,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "scripts", "weathering"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generator"))
 import real_planes as rpl  # noqa: E402
 import run_proto as rp  # noqa: E402
 import weather_measure as wm  # noqa: E402

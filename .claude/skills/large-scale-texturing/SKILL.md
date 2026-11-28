@@ -110,7 +110,7 @@ flattening it.
 | Texture lint (every export) | sides; encodings against the engine import files; albedo percentiles per class; normal Y tag | sides a multiple of 4, a power of two when streamed, ≤ 4,096 for Godot Mobile and web; settings as in the import table below |
 | Carriers | every layer the gate measures or the mirror draws | each has a mask channel, a decal kind with an atlas cell, or a trim, or the export fails |
 
-`scripts/weathering/weather_gate.py texture <build>` runs T0-T3 (`wx_texcheck.py`) and the close-up
+`examples/danchi/weathering/generator/weather_gate.py texture <build>` runs T0-T3 (`wx_texcheck.py`) and the close-up
 parts of the material rules; the danchi pipeline (`pipeline_j.py`) runs it on every build and accepts a
 build only when it passes. A check nothing runs is advice, not a check. For the danchi, parity, the texture lint's
 encoding clauses and the carrier check do not run yet: they are parked until its engine round (the
@@ -223,8 +223,8 @@ research index, `docs/redesign/research/README.md`); the export's size lint does
 - `scripts/layered_facade.gdshader` — Godot 4 spatial shader: coat, masks, hex tiling, band sampling,
   the edge rule, the growth continuum ramp.
 - `scripts/layered_facade_ue.hlsl` — the same functions for an Unreal Custom node.
-- In the repo: `scripts/weathering/wx_detail.py` (tileable synthesis by spectrum, equalisation,
+- In the repo: `examples/danchi/weathering/generator/wx_detail.py` (tileable synthesis by spectrum, equalisation,
   hex tiling with the histogram-preserving blend, band sampling, refinement),
-  `scripts/weathering/wx_hires.py` (the engine-mirror compositor), `scripts/weathering/wx_export.py`
-  (masks, tint, growth stage, budgets), `scripts/weathering/wx_texcheck.py` (T1-T3), and
+  `examples/danchi/weathering/generator/wx_hires.py` (the engine-mirror compositor), `examples/danchi/weathering/generator/wx_export.py`
+  (masks, tint, growth stage, budgets), `examples/danchi/weathering/generator/wx_texcheck.py` (T1-T3), and
   `examples/danchi/weathering/crop_capture.py` (geometry at the review density, hython).

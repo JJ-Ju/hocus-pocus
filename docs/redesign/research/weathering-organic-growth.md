@@ -10,7 +10,7 @@ What prompted it (AD review, their words): severe growth should have a "dark gre
 - **[S/2 n]**: secondary. A forum, blog, trade page, or something I saw only as a search snippet or abstract summary.
 - **[I]**: my inference or estimate.
 - **[I-m]**: something I measured this session on synthetic numpy masks on this machine. These are not photo measurements.
-- Rulebook vocabulary follows `scripts/weathering/weather_rules.json` 1.2:
+- Rulebook vocabulary follows `examples/danchi/weathering/generator/weather_rules.json` 1.2:
   - D: darkening of albedo luminance against clean.
   - T1–T6: tiers at D = 0.02 / 0.05 / 0.10 / 0.18 / 0.30 / 0.45.
   - S1–S8: scale levels, where S8 = 12.5–25 cm.

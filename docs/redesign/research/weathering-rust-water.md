@@ -1,6 +1,6 @@
 # Rust on balcony rails: water paths, runs and concrete stains
 
-Date: 2026-11-01. For `layer_rust` in `scripts/weathering/weather_fields.py` and rules R1–R2 in `weather_rules.json` (rulebook 1.5).
+Date: 2026-11-01. For `layer_rust` in `examples/danchi/weathering/generator/weather_fields.py` and rules R1–R2 in `weather_rules.json` (rulebook 1.5).
 
 **The asset.** A 10-storey RC slab block, about 30 m tall and 82 m long. Every storey's balcony slab edge carries a painted steel rail. The kit has two kinds of rail (`examples/danchi/src/py/pieces.py`):
 - **Open rail.** 44 mm posts at 1.3 m or less, set in a 100 mm concrete upstand. Top rail 45 × 64 mm at 1.12–1.165 m; bottom rail 30 mm at 0.16–0.19 m; 16 mm balusters at 110 mm. Below the rail, 0.25 m of painted slab edge (upstand and nose) ends in a drip groove 22–35 mm in from the face.

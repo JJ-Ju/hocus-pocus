@@ -1,7 +1,7 @@
 # Danchi weathering by rule
 
 The round-7 danchi building weathered in facade space and checked against the rulebook in
-`scripts/weathering/` (rendered as `.claude/skills/procedural-materials/references/weathering-rules.md`).
+`examples/danchi/weathering/generator/` (rendered as `examples/danchi/docs/weathering-rules.md`).
 A build is shown for review only when the gate accepts it.
 
 ## Data
@@ -27,7 +27,7 @@ The coat set the material terms and close-ups read is in `examples/danchi/tex/ro
 
 ```
 python -I run_real.py <out_dir> <preset> [--seed N] [--override layer=value ...] [--gains gs,ga,k]
-python -I ../../../scripts/weathering/weather_gate.py check <out_dir> --json <out_dir>/gate.json
+python -I generator/weather_gate.py check <out_dir> --json <out_dir>/gate.json
 ./runset_real.sh <tag>                  # the seven preset builds, four at a time, each gated
 ./sweeps_all.sh <tag> <gs,ga,k>         # streaks, damage, grime, stain-field sweeps at fixed gains
 ./sweep_grime_fine.sh <tag> <gs,ga,k>   # grime at 0.1-0.6, the range the rules accept
@@ -36,7 +36,7 @@ python -I pipeline_h.py <tag> [N]       # round H: presets with matched seeds, t
 python -I pipeline_i.py <tag> [N]       # round I: presets, then the rust, streak and growth sweeps
 python -I render_review.py <jobs.json>  # review images: the engine-mirror composite or the 50 px/m sheet of a build
 python -I pipeline_j.py <tag> [N]       # round J: as round I, and every build's texture checks (batch_j.py) must pass too
-python -I ../../../scripts/weathering/weather_gate.py texture <out_dir> --json <out_dir>/texcheck.json   # T0-T3, P3, R7c
+python -I generator/weather_gate.py texture <out_dir> --json <out_dir>/texcheck.json   # T0-T3, P3, R7c
 python -I render_player_j.py <out_dir> <dir> [view ...]   # player views at 1:1: 1 m on 4K, 2 m and 8 m on 1080p
 python -I pipeline_k.py <tag> [N]       # round K: presets, and the rust sweep as soon as Typical's gains are solved
 python -I render_player_k.py <build_dir> <out_dir> [--spec view,...] [view ...]   # round K: player views; --spec adds the sheen's sky-reflection pair

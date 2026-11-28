@@ -49,12 +49,12 @@ pipeline ran as written. The run finished faster and used less than v4.
 - Laundry is still card-like, and some laundry poles render as bright white lines.
 - The chips are correct but small and flat-lit at bay distance.
 
-![parapet damage](../evidence/danchi-v5/03_golden_piece_parapet_damage.jpg)
-![golden bay](../evidence/danchi-v5/04_golden_bay_street_distance.jpg)
-![street](../evidence/danchi-v5/05_street_view_balcony_side.jpg)
-![corridor](../evidence/danchi-v5/06_corridor_side_core.jpg)
-![end wall](../evidence/danchi-v5/07_end_wall_number.jpg)
-![variation](../evidence/danchi-v5/09_variation_9up.jpg)
+![parapet damage](../../../examples/danchi/docs/evidence/danchi-v5/03_golden_piece_parapet_damage.jpg)
+![golden bay](../../../examples/danchi/docs/evidence/danchi-v5/04_golden_bay_street_distance.jpg)
+![street](../../../examples/danchi/docs/evidence/danchi-v5/05_street_view_balcony_side.jpg)
+![corridor](../../../examples/danchi/docs/evidence/danchi-v5/06_corridor_side_core.jpg)
+![end wall](../../../examples/danchi/docs/evidence/danchi-v5/07_end_wall_number.jpg)
+![variation](../../../examples/danchi/docs/evidence/danchi-v5/09_variation_9up.jpg)
 
 **Traps from the log, now in the skills:**
 - sub-centimetre bites are invisible at bay distance and expensive;

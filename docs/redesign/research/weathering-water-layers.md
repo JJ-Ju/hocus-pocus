@@ -1,6 +1,6 @@
 # Water, deposits and growth on panel facades: research note (round I)
 
-Date: 2026-11-01. For `scripts/weathering/weather_fields.py` and the rulebook (1.5).
+Date: 2026-11-01. For `examples/danchi/weathering/generator/weather_fields.py` and the rulebook (1.5).
 
 **The block.** A 10-storey RC slab, about 30 m tall and 82 m long. Floors are 2.8 m apart and bays 6 m wide. Walls are precast or formed, with vertical and horizontal joints and grooves. Maps are at 50 px/m (1 px = 2 cm).
 

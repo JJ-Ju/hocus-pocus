@@ -1,4 +1,4 @@
-"""Round-N pipeline (the round-N generator in scripts/weathering): Decayed (Derelict + 25 years vacant) and the years-vacant steps between
+"""Round-N pipeline (the round-N generator in examples/danchi/weathering/generator): Decayed (Derelict + 25 years vacant) and the years-vacant steps between
 (Derelict + 5, + 10). The five presets and the rust control are round M's accepted builds (pipeline 103): the round-N
 changes act only on years vacant > 0, so those builds are not rebuilt. Every build is gated as it finishes and its
 texture checks run; a build is accepted only when both pass. Then the years-vacant series (Y1) over Derelict (103) and

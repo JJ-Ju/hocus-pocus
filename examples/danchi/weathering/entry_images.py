@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "scripts", "weathering"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generator"))
 import lit_preview as lp  # noqa: E402
 
 ROOT = os.environ.get("WX_DATA", os.path.join(os.path.dirname(os.path.abspath(__file__)), "data"))

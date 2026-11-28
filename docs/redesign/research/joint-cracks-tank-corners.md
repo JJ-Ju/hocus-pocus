@@ -1,6 +1,6 @@
 # Joint cracks, the rooftop FRP tank, facade top corners
 
-Date: 2026-11-08. For `scripts/weathering/wx_hires.py` (the groove's crack), `weather_fields.py` (the props layer and the
+Date: 2026-11-08. For `examples/danchi/weathering/generator/wx_hires.py` (the groove's crack), `weather_fields.py` (the props layer and the
 top-end zone), `rust_flow.py` (the tank's stand) and the rulebook (A7, F5, F6, N6), at rulebook 1.8 (12abbaa). The
 user's round-K notes: the walkway's groove crack, "give it more of a jagged or zigzag pattern ... Still straight overall
 as a crack between seams, but locally more jagged"; the presets, "The circled top left corner seems a little unusually
@@ -362,14 +362,14 @@ The walkway close-up runs at 1,920 px/m, so 1 mm is about 1.9 px.
 
 | # | Action | Status |
 |---|---|---|
-| 1 | The groove's crack as a self-affine trace (B1.2-B1.7) | done (`scripts/weathering/wx_hires.py` `crack_path`, CRACK_OCT, and the groove's direction handed to the check; N6's path bands in `scripts/weathering/wx_texcheck.py`, rulebook 1.9) |
+| 1 | The groove's crack as a self-affine trace (B1.2-B1.7) | done (`examples/danchi/weathering/generator/wx_hires.py` `crack_path`, CRACK_OCT, and the groove's direction handed to the check; N6's path bands in `examples/danchi/weathering/generator/wx_texcheck.py`, rulebook 1.9) |
 | 2 | Branches and bridged breaks (B1.10) | parked (craft estimates; the breaks along the joint already come from the crack's coverage; revisit if a review asks for more crack detail) |
 | 3 | A sealed joint's failure (B1.12: a dark gap along one edge, crazing) | parked (the kit's grooves are unsealed; revisit if the kit gets sealant) |
 | 4 | Cracks on the open wall beside shallow joints (B1.11: 30-40 %) | parked (the crack tracer of decayed-preset-evaluation action 4) |
-| 5 | The FRP tank: runs from the top edge and the flanges, a yellowed film, grime under the flanges, bolt-row rust (B2.4-B2.7) | done (`scripts/weathering/weather_fields.py` FRP_STREAKS, FRP_WASH, C_FRP_DIRT, FRP_FLANGE, FRP_BLEED; rule A7) |
+| 5 | The FRP tank: runs from the top edge and the flanges, a yellowed film, grime under the flanges, bolt-row rust (B2.4-B2.7) | done (`examples/danchi/weathering/generator/weather_fields.py` FRP_STREAKS, FRP_WASH, C_FRP_DIRT, FRP_FLANGE, FRP_BLEED; rule A7) |
 | 6 | Fibre bloom at the tank's surface (B2.2) | parked (needs a fibre-bloom detail tile for the fine stage; revisit at the next close-up of the roof) |
-| 7 | The tank's stand rusting at 45 years (B2.9-B2.10) | done (`scripts/weathering/rust_flow.py` ROOF_SEEDS, C_ROOF, W_ROOF; A7's stand clause) |
-| 8 | The top-end zone per B3.2, never cleaner than the wall | done (`scripts/weathering/weather_fields.py` F6_M, F6_FLOOR; rule F6) |
+| 7 | The tank's stand rusting at 45 years (B2.9-B2.10) | done (`examples/danchi/weathering/generator/rust_flow.py` ROOF_SEEDS, C_ROOF, W_ROOF; A7's stand clause) |
+| 8 | The top-end zone per B3.2, never cleaner than the wall | done (`examples/danchi/weathering/generator/weather_fields.py` F6_M, F6_FLOOR; rule F6) |
 | 9 | Streak and growth cover per orientation in the zone (B3.5: 20-40 % on sun faces; N and E at least 1.3x the wall) | parked (F6 binds the zone's mean dirt; revisit when the north front's corners are reviewed) |
 | 10 | F5's origin corrected (3.30) | done (rulebook 1.9 F5 and its revision; `scripts/skill_lint.py` entry) |
 | 11 | A washed, fingered regime for sooty-city or sun-baked variants (B3.6, B3.9) | parked (Derelict in humid clean air soils its wet zones; revisit if a sooty-city variant is wanted) |

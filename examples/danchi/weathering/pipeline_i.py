@@ -1,6 +1,6 @@
 """Round-I pipeline: the presets (New, Kept, Typical, Worn, Derelict), then the rust, streak and
 growth sweeps at Typical's solved gains, then the series rules over the accepted steps and the page
-spec. Every build is gated as it finishes. The generator is in scripts/weathering.
+spec. Every build is gated as it finishes. The generator is in examples/danchi/weathering/generator.
 
     python -I pipeline_i.py <tag> [N] [--sweeps-only] [--presets-only]
 
@@ -44,7 +44,7 @@ def accepted(d):
 
 
 def series(kind, dirs, out):
-    r = subprocess.run([PY, "-I", os.path.join("..", "..", "..", "scripts", "weathering", "weather_gate.py"), "series", kind] + dirs + ["--json", out], cwd=HERE,
+    r = subprocess.run([PY, "-I", os.path.join("generator", "weather_gate.py"), "series", kind] + dirs + ["--json", out], cwd=HERE,
                        capture_output=True, text=True)
     return (r.stdout.strip().splitlines() or ["?"])[-1]
 

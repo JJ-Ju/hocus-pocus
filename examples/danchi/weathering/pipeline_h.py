@@ -45,7 +45,7 @@ def accepted(d):
 
 
 def series(kind, dirs, out):
-    r = subprocess.run([PY, "-I", os.path.join("..", "..", "..", "scripts", "weathering", "weather_gate.py"), "series", kind] + dirs + ["--json", out], cwd=HERE,
+    r = subprocess.run([PY, "-I", os.path.join("generator", "weather_gate.py"), "series", kind] + dirs + ["--json", out], cwd=HERE,
                        capture_output=True, text=True)
     return (r.stdout.strip().splitlines() or ["?"])[-1]
 

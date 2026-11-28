@@ -1,5 +1,5 @@
 // layered_facade_ue.hlsl - Unreal Engine 5 Custom-node functions for the weathered facade, the same
-// stack as layered_facade.gdshader and scripts/weathering/wx_hires.py.
+// stack as layered_facade.gdshader and examples/danchi/weathering/generator/wx_hires.py.
 //
 // Not yet run in Unreal on this machine (no engine here): check it against a numpy crop (T8 in the
 // skill) before relying on it.

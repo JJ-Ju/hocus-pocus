@@ -18,7 +18,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("WX_DATA", os.path.join(HERE, "data"))
 os.environ.setdefault("WX_CROPS", os.path.join(os.environ["WX_DATA"], "out", "crops"))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "scripts", "weathering"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "generator"))
 
 SHOTS = {
     "S_front/elev": ("S_front", None, 50),

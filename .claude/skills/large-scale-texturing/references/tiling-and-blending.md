@@ -1,7 +1,7 @@
 # Tiling, blending and scatter: the algorithms
 
 Distilled from `docs/redesign/research/tiling-and-distribution-algorithms.md` (formulas, tested
-numpy, sources) and `scripts/weathering/wx_detail.py` (what the danchi pipeline uses).
+numpy, sources) and `examples/danchi/weathering/generator/wx_detail.py` (what the danchi pipeline uses).
 
 ## Making tiles
 

@@ -4,6 +4,16 @@
 (Houdini 22.0.466, Indie). Round 7 made weathering, wear, damage and staining fully parameterised
 and engine-ready; see "Version 1.1" and the showcase in `showcase/`.
 
+## Where things are
+
+| Folder | What |
+|---|---|
+| `danchi.hdalc`, `src/`, `tex/`, `export/`, `showcase/` | the generator, its build scripts, textures, exports and gallery |
+| `weathering/` | the per-round pipelines; `weathering/generator/` is the weathering generator and its gate (`weather_gate.py`, `weather_rules.json`) |
+| `docs/weathering-rules.md` | the rulebook, rendered from `weather_rules.json` (the method is in the `procedural-materials` skill) |
+| `docs/review/`, `docs/evidence/` | this building's run logs, the reviewer's picks and the evidence images |
+| `destruction/`, `docs/destruction-slice.md` | the first destruction slice's scripts and its record, including what went wrong |
+
 ## Brief
 
 - **Subject.** A 1980s corridor-access slab (片廊下型 公団/公営住宅): 4–14 floors, open access

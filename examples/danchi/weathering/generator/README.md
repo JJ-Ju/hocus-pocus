@@ -5,7 +5,7 @@ and a gate that accepts or rejects a weathered building against the rules. Nothi
 review until the gate accepts it.
 
 The rules are in `weather_rules.json`, rendered for reading as
-`.claude/skills/procedural-materials/references/weathering-rules.md` (`rules_to_md.py`).
+`examples/danchi/docs/weathering-rules.md` (`rules_to_md.py`).
 
 ## Files
 
@@ -51,7 +51,7 @@ python -I weather_gate.py check <config_dir> [--json out.json] [--sweep] [--allo
 python -I weather_gate.py series presets <new> <kept> <typical> <worn> <derelict>
 python -I weather_gate.py series seeds <seed1> <seed2> <seed3>
 python -I weather_gate.py series sweep:<layer> <dir_0> <dir_0.25> <dir_0.5> <dir_0.75> <dir_1>
-python -I rules_to_md.py weather_rules.json ../../.claude/skills/procedural-materials/references/weathering-rules.md
+python -I rules_to_md.py weather_rules.json ../../docs/weathering-rules.md
 ```
 
 A config folder holds one `<plane>.npz` per facade plane and a `meta.json`; see the docstring of

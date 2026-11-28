@@ -1,4 +1,4 @@
-"""Round-O pipeline (the round-O generator in scripts/weathering; round N's pipeline plus the structural damage: the sea-air and half-way variants
+"""Round-O pipeline (the round-O generator in examples/danchi/weathering/generator; round N's pipeline plus the structural damage: the sea-air and half-way variants
 of Decayed, and the structural rules S1-S6 of gate_o.py on every vacant build). Round N's text follows.
 
 Round-N pipeline: Decayed (Derelict + 25 years vacant) and the years-vacant steps between
@@ -67,7 +67,7 @@ def main():
           flush=True)
     spec["vacant"] = {"values": vv, "dirs": vd, "series": vj, "rejected_steps": vbad}
     import subprocess                                # round O: the structural rules, per build and over the series
-    wx = os.path.join(HERE, "..", "..", "..", "scripts", "weathering")
+    wx = os.path.join(HERE, "generator")
     so = {}
     for k, d in [("decayed", R("decayed"))] + [("vacant_" + v, V(v)) for v in VAC] + [("decayed_" + k, R("decayed_" + k)) for k, _ in VAR]:
         r = subprocess.run([sys.executable, "-I", os.path.join(wx, "gate_o.py"), os.path.join(HERE, d)], capture_output=True, text=True)

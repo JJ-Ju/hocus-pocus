@@ -206,7 +206,7 @@ Unique, unwrapped pieces can bake the whole composite through `rasterizegeo` ins
 35. Hill, Rock-Solid Shading (Toksvig, LEAN): https://www.selfshadow.com/talks/rock_solid_shading_v1.pdf · Olano & Baker, LEAN Mapping: https://www.cse.chalmers.se/edu/year/2011/course/TDA361/Advanced%20Computer%20Graphics/LEANMapping.pdf
 36. Epic, Composite Texture: https://docs.unrealengine.com/4.26/en-US/RenderingAndGraphics/Textures/Composite
 37. Kaplanyan et al., Filtering Distributions of Normals, HPG 2016: https://research.nvidia.com/sites/default/files/pubs/2016-06_Filtering-Distributions-of/NDFFiltering.pdf · Tokuyoshi & Kaplanyan, JCGT 2021: https://www.jcgt.org/published/0010/02/02/paper-lowres.pdf
-38. Repo: docs/redesign/review/31-logs-danchi-v3.md (`mtlxmix` driven by a primvar in Karma) and 26-neo-tower-dogfood.md (`signature`)
+38. Repo: examples/danchi/docs/review/31-logs-danchi-v3.md (`mtlxmix` driven by a primvar in Karma) and 26-neo-tower-dogfood.md (`signature`)
 39. SideFX, Mask Combine COP: https://www.sidefx.com/docs/houdini/nodes/cop/maskcombine.html
 40. SideFX, Combine Normals COP: https://www.sidefx.com/docs/houdini/nodes/cop/combinenormals.html
 41. SideFX, MtlX Bump: https://www.sidefx.com/docs/houdini/nodes/vop/mtlxbump.html

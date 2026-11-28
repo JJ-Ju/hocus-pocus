@@ -186,7 +186,7 @@ def _texdir():
     """The coat texture set: WX_TEX, else the repo's examples/danchi/tex/round_e, else roundE/out/tex beside a working
     copy of the generator (two folders up). No machine-specific default."""
     here = os.path.dirname(os.path.abspath(__file__))
-    for p in (os.path.join(here, "..", "..", "examples", "danchi", "tex", "round_e"),
+    for p in (os.path.join(here, "..", "..", "tex", "round_e"),
               os.path.join(here, "..", "..", "roundE", "out", "tex")):
         if os.path.isdir(p):
             return os.path.normpath(p)

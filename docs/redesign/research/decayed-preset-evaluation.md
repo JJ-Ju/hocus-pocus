@@ -249,8 +249,8 @@ overgrown game scenes, and damage-variant counts beyond Fallout 4's fan transcri
 
 ## 7. Sources
 
-1. ✓ `scripts/weathering/weather_rules.json` 1.7, rendered as `.claude/skills/procedural-materials/references/weathering-rules.md` (bands; the round-F A1 record; the R7 record)
-2. ✓ `scripts/weathering/weather_fields.py` (`AUTO`, `AUTO_A`, `clock`, `PEEL_*`, `BIO_STEPS`); §0, §1.4 and §2 use a standalone copy of these tables
+1. ✓ `examples/danchi/weathering/generator/weather_rules.json` 1.7, rendered as `examples/danchi/docs/weathering-rules.md` (bands; the round-F A1 record; the R7 record)
+2. ✓ `examples/danchi/weathering/generator/weather_fields.py` (`AUTO`, `AUTO_A`, `clock`, `PEEL_*`, `BIO_STEPS`); §0, §1.4 and §2 use a standalone copy of these tables
 3. ✓ `docs/redesign/research/weathering-structural-damage.md` (rH: ladders, K12-K21, the tracer, damage states)
 4. ✓ `docs/redesign/research/weathering-cracks-edges-damage.md` (rG: §4.4-4.7, X1-X8, S12, amount and age)
 5. ✓ `docs/redesign/research/coatings-concrete-corrosion.md` (ISO 4628-2/-4/-5 read there; NILIM coat stages)
@@ -305,8 +305,8 @@ overgrown game scenes, and damage-variant counts beyond Fallout 4's fan transcri
 
 | # | Action | Status |
 |---|---|---|
-| 1 | No sixth preset. Add a *years vacant* control (0-40) over any preset, with "Decayed" = Derelict + 25 years as a named entry, and geometry states that follow it but can be set per building and per bay (§4) | done (the user approved both in round K; `scripts/weathering/weather_fields.py` `auto_amounts` VAC_RATE, VAC_MAX; `examples/danchi/weathering/run_proto.py` PRESETS and VACANT; rule Y1 over the steps Derelict + 0 / 5 / 10 / 25, rulebook 1.9. The geometry states come with D3, row 6) |
-| 2 | Keep concrete loss a minority (≤10 % of a wall) and carry "majority" in paint, rust, dirt and growth; rule Y3 (§1.5) | done (`scripts/weathering/gate_l.py` rule Y3; cracks and damage held while vacant, VAC_RATE) |
+| 1 | No sixth preset. Add a *years vacant* control (0-40) over any preset, with "Decayed" = Derelict + 25 years as a named entry, and geometry states that follow it but can be set per building and per bay (§4) | done (the user approved both in round K; `examples/danchi/weathering/generator/weather_fields.py` `auto_amounts` VAC_RATE, VAC_MAX; `examples/danchi/weathering/run_proto.py` PRESETS and VACANT; rule Y1 over the steps Derelict + 0 / 5 / 10 / 25, rulebook 1.9. The geometry states come with D3, row 6) |
+| 2 | Keep concrete loss a minority (≤10 % of a wall) and carry "majority" in paint, rust, dirt and growth; rule Y3 (§1.5) | done (`examples/danchi/weathering/generator/gate_l.py` rule Y3; cracks and damage held while vacant, VAC_RATE) |
 | 3 | D1: the surface-only Decayed (Y1, Y3; Decayed bands for A0/A1, P1, R1, R8, M7; P4, R10; R7c restated), shown beside Derelict at player views before any geometry | parked (round L built Decayed and Derelict + 5 and + 10 years, with Y1, Y3 and Decayed bands in P1, R7, R12 and N6's crack, and held all three back: past Derelict the rules that compare a zone with the open wall as a ratio saturate as the wall nears the dirt's own darkness (F5's top corners, G5's joint crossings, G7's inside corners, H6's lines; the corners stay 0.22-0.26 darker in D from Derelict to Decayed), the marks merge (C3, D1), growth stops at 0.92 of the control (18 years, the E 27.1 anchor) with the top corners in the open wall's class (F5, G7) and its darkest third going black (M2), and the paint's failure past 25 % (P2, P3, N6, T3); the vacant steps are judged by Derelict's own bands (R12, N6, P3); revisit when the Decayed round starts, right after round L: each rule's measure checked against the soiling asymptote, growth by vacancy years, bands that follow the clocks, then a rebuild) |
 | 4 | D2: rH's crack tracer, graph and crack-coupled spalls (K12-K19, rH's K5/K7/K8/K10 changes) as the prerequisite for damage 1.0 | parked (the user approved the years-vacant control and Decayed in round K, surface decay first; revisit at D2, the crack tracer round) |
 | 5 | Run the first engine round trip (pro-asset-pipeline actions 3, 6b, 10) before any geometry damage | parked (the user approved the years-vacant control and Decayed in round K, surface decay first; revisit at the first engine round trip) |

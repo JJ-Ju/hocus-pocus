@@ -1,6 +1,6 @@
 #!/bin/sh
 # runset_real.sh <tag> : the presets and seeds on the real building, four at a time
-GATE=../../../scripts/weathering/weather_gate.py
+GATE=generator/weather_gate.py
 OUT=${WX_OUT:-builds}
 mkdir -p $OUT
 tag=$1

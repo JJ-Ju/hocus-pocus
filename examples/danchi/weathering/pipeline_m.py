@@ -1,4 +1,4 @@
-"""Round-M pipeline (pipeline_l's, with the round-M generator in scripts/weathering): the presets (New, Kept, Typical, Worn, Derelict) and
+"""Round-M pipeline (pipeline_l's, with the round-M generator in examples/danchi/weathering/generator): the presets (New, Kept, Typical, Worn, Derelict) and
 the rust sweep at Typical's solved gains (the control's steps on its curve: rust 0, 0.25, 0.38, 0.51, 0.75, 1.0), plus
 rust 1.25 alone (the extreme look, outside the control). Decayed and the years-vacant steps are not built this round
 (their rules are next round's work). Every build is gated as it finishes and its texture checks run; a build is accepted

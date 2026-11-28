@@ -1,5 +1,5 @@
 // layered_facade.gdshader - Godot 4 spatial shader: a weathered facade from shared tiling sets and
-// this facade's low-res masks, the way scripts/weathering/wx_hires.py composes it in numpy.
+// this facade's low-res masks, the way examples/danchi/weathering/generator/wx_hires.py composes it in numpy.
 //
 // Not yet run in Godot on this machine (no engine here): check it against a numpy crop (T8 in the
 // skill) before relying on it.

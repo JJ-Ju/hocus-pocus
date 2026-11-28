@@ -1,4 +1,4 @@
-"""Round-L pipeline (pipeline_k's, with the round-L generator in scripts/weathering): the presets (New, Kept, Typical, Worn, Derelict),
+"""Round-L pipeline (pipeline_k's, with the round-L generator in examples/danchi/weathering/generator): the presets (New, Kept, Typical, Worn, Derelict),
 Decayed (Derelict + 25 years vacant) and the years-vacant steps between (Derelict + 5, + 10), and the rust sweep at
 Typical's solved gains (the control's steps 0-1.0 on its curve: rust 0, 0.25, 0.38, 0.51, 0.75, 1.0), which starts as
 soon as Typical is built. Every build is gated as it finishes and its

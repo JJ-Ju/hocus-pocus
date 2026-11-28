@@ -17,7 +17,7 @@ naming and Houdini Engine attributes (`game-output.md`).
 - Versions: Epic served its UE 5.8 pages; Godot's "stable" docs are 4.7. Godot 4.8 was in dev snapshots
   (dev 5, 2026-09-10).
 - Repo facts are from `examples/danchi/README.md`, `examples/danchi/src/py/checks.py` and
-  `scripts/weathering/wx_texcheck.py` [41].
+  `examples/danchi/weathering/generator/wx_texcheck.py` [41].
 - The web-search budget, shared by every agent in this round, ran out before the end. §5 lists what went
   unchecked.
 
@@ -373,7 +373,7 @@ Ranked by how much each would change outcomes. "Covered" rows are kept for compl
 38. SideFX forum, Houdini vertex colours in UE (snippet): https://www.sidefx.com/forum/post/398410 · https://forums.unrealengine.com/t/houdini-export-vertex-color-map-to-unreal-engine-fbx-abc/1254051
 39. Texel-density figures (forum and vendor, snippet): https://forums.unrealengine.com/t/texel-density-standards-for-aaa-first-person-shooter-games/1646118
 40. City Sample in Houdini, forum (snippet): https://forums.unrealengine.com/t/city-sample-in-houdini-cant-process-and-export/593207?page=4
-41. Repo: `examples/danchi/README.md` (brief, budgets, engine notes, results, limits), `examples/danchi/src/py/checks.py` (`reimport()`), `scripts/weathering/wx_texcheck.py` (T1), `.claude/skills/large-scale-texturing/SKILL.md`
+41. Repo: `examples/danchi/README.md` (brief, budgets, engine notes, results, limits), `examples/danchi/src/py/checks.py` (`reimport()`), `examples/danchi/weathering/generator/wx_texcheck.py` (T1), `.claude/skills/large-scale-texturing/SKILL.md`
 42. Outsourcing spec guides (snippet): https://programminginsider.com/what-programmers-should-put-in-a-3d-asset-spec-before-art-is-outsourced/ · https://www.strayspark.studio/blog/game-ready-asset-checklist-blender-2026
 43. Repo research: `docs/redesign/research/texturing-at-scale.md` (Insomniac's Ultimate Trim, The Order: 1886, CDPR, Massive, density maths, mask sizes) and `r5-texture-layering.md`
 

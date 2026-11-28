@@ -2,7 +2,7 @@
 
 Prepared 2026-11-01 for the damage control. It follows the art director's review of the round-G damage sweep (0 to 1).
 
-It builds on the round-G note `weathering-cracks-edges-damage.md` ("rG" below), the K rules in `scripts/weathering/weather_rules.json`, and the `procedural-mesh-damage` skill. It does not repeat them. Where rG already has a number, this note cites it as rG §x or rG-Xn and goes further.
+It builds on the round-G note `weathering-cracks-edges-damage.md` ("rG" below), the K rules in `examples/danchi/weathering/generator/weather_rules.json`, and the `procedural-mesh-damage` skill. It does not repeat them. Where rG already has a number, this note cites it as rG §x or rG-Xn and goes further.
 
 - **Subject:** 1960s–80s five-storey RC walk-up slab blocks: painted walls, balcony slabs, steel rails, stair towers.
 - **Texture scales:** facade space at 50 px/m (20 mm/px), plus 1 mm/px close-ups. Both are baked for Unreal and Godot.
@@ -324,7 +324,7 @@ For one 60 × 14 m front of about 650 m² of wall, 1.0 means [I]:
 
 ### 2.6 What this means for the current generator
 
-These points come from reading `layer_cracks` and `layer_damage` in `scripts/weathering/weather_fields.py`. The interpretation is [I].
+These points come from reading `layer_cracks` and `layer_damage` in `examples/danchi/weathering/generator/weather_fields.py`. The interpretation is [I].
 - **Webbing:** K7 rewards total crack length (1.5–3.5 m/m² at 1.0). Pattern cracks, recursive splits of patches, start at amount 0.35 and grow with it. That is the webbing.
 - **Faint lines:** the median width of the primary cracks is 0.10 + 0.45·a mm. At 20 mm/px the line opacity is 0.10·(w/0.2)^0.7, capped at 0.75. A 0.55 mm crack therefore draws at about 0.2 opacity: "too faint".
 - **Short cracks:** corner cracks are capped at 2.5 m, and panel cracks at their storey band. So nothing reads as a multi-storey structural line.

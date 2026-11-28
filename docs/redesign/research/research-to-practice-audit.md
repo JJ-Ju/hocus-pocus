@@ -3,9 +3,9 @@
 **2026-11-07, after round I.** This audit asks whether the findings in the 24 research notes in
 `docs/redesign/research/` were put into practice. It checks them against four sources: the four skills
 (`procedural-assets`, `procedural-materials`, `procedural-mesh-damage`, `large-scale-texturing`, with
-their SKILL.md files, references and scripts); the rulebook `scripts/weathering/weather_rules.json`
-(1.6: 78 rules, 71 revisions); and the two READMEs (`scripts/weathering/README.md`,
-`examples/danchi/weathering/README.md`). Code in `scripts/weathering/` was read only to confirm what a
+their SKILL.md files, references and scripts); the rulebook `examples/danchi/weathering/generator/weather_rules.json`
+(1.6: 78 rules, 71 revisions); and the two READMEs (`examples/danchi/weathering/generator/README.md`,
+`examples/danchi/weathering/README.md`). Code in `examples/danchi/weathering/generator/` was read only to confirm what a
 check does. The audit was prompted by the user's round-I verdict that the texturing was "a big miss".
 The findings that would have caught it were already in `r5-texture-layering` and `r5-meta`, but they
 never became a step, a rule or a check.
@@ -24,7 +24,7 @@ Shorthand used below:
 - **LST** is `large-scale-texturing`.
 - **Both shaders** means `large-scale-texturing/scripts/layered_facade.gdshader` and `layered_facade_ue.hlsl`.
 - **The mirror** is the numpy engine-mirror compositor `wx_hires.py`.
-- A script named without a folder is in `scripts/weathering/`.
+- A script named without a folder is in `examples/danchi/weathering/generator/`.
 
 ## Summary
 

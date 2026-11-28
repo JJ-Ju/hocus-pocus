@@ -9,7 +9,7 @@ not change the algae layer.
 
 - Tags: **[C]** consensus, **[P]** a practitioner's practice, **[M]** measured data, **[I]** my inference. **[n]**
   is a source in §7. "(snippet)" means I saw it only in a search summary.
-- Names in `code` are from `scripts/weathering/weather_fields.py` (rulebook 1.5). The web-search budget, shared
+- Names in `code` are from `examples/danchi/weathering/generator/weather_fields.py` (rulebook 1.5). The web-search budget, shared
   by all agents, ran out part-way. §6 lists what went unchecked.
 
 ## 0. Summary
@@ -214,4 +214,4 @@ paint [I]. I found no measurement of this ghost.
 - **[33]** Coombes, Viles, Zhang 2018, *Sci Rep* 8:9834 — https://pmc.ncbi.nlm.nih.gov/articles/PMC6026199/ · **[34]** RHS science, Ivy homes (Blanusa et al.) — https://rhs.org.uk/science/articles/ivy-homes
 - **[35]** ScienceDaily 2010, Oxford ivy study — https://www.sciencedaily.com/releases/2010/05/100516124817.htm · **[36]** Lincoln College Oxford, The Green Man — https://lincoln.ox.ac.uk/blog/the-green-man/
 - **[37]** Curama, ivy removal (snippet) — https://curama.jp/ivy-removal/SER868395693/
-- **[38]** Repo: `scripts/weathering/weather_fields.py`, `examples/danchi/weathering/README.md`, `docs/redesign/research/r5-wear-simulation.md`, `.claude/skills/procedural-assets/references/game-output.md`
+- **[38]** Repo: `examples/danchi/weathering/generator/weather_fields.py`, `examples/danchi/weathering/README.md`, `docs/redesign/research/r5-wear-simulation.md`, `.claude/skills/procedural-assets/references/game-output.md`

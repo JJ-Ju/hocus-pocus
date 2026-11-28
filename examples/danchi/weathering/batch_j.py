@@ -29,7 +29,7 @@ def run(job, lock):
         rc = subprocess.call([PY, "-I", "run_real.py", out] + job["args"], cwd=HERE, stdout=lf, stderr=subprocess.STDOUT)
     line = ""
     if rc == 0:
-        g = [PY, "-I", os.path.join("..", "..", "..", "scripts", "weathering", "weather_gate.py"), "check", out, "--json", os.path.join(out, "gate.json")]
+        g = [PY, "-I", os.path.join("generator", "weather_gate.py"), "check", out, "--json", os.path.join(out, "gate.json")]
         if job.get("sweep"):
             g.insert(5, "--sweep")
         with open(os.path.join(HERE, out + ".gate.txt"), "w") as gf:
@@ -38,7 +38,7 @@ def run(job, lock):
             line = open(os.path.join(HERE, out + ".gate.txt"), encoding="utf-8", errors="replace").read().strip().splitlines()[-1]
         except Exception as e:  # noqa: BLE001
             line = "gate output missing: %s" % e
-        t = [PY, "-I", os.path.join("..", "..", "..", "scripts", "weathering", "weather_gate.py"), "texture", out, "--json", os.path.join(out, "texcheck.json")]
+        t = [PY, "-I", os.path.join("generator", "weather_gate.py"), "texture", out, "--json", os.path.join(out, "texcheck.json")]
         with open(os.path.join(HERE, out + ".tex.txt"), "w") as tf:
             subprocess.call(t, cwd=HERE, stdout=tf, stderr=subprocess.STDOUT)
         try:

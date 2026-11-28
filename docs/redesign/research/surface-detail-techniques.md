@@ -3,7 +3,7 @@
 Date: 2026-11-07. Scope: how professional texture, material and technical artists build surface detail and weathering
 for game assets. It covers the scale hierarchy, masks from mesh maps, layer stacks, flow, specks and pits, rust on coated
 steel, variation and decals, as done in Substance Painter, Designer and Sampler, Houdini 22, Unreal Engine 5 and Godot 4.
-It also lists which of these techniques the danchi weathering pipeline (`scripts/weathering/`, rulebook 1.6, commit
+It also lists which of these techniques the danchi weathering pipeline (`examples/danchi/weathering/generator/`, rulebook 1.6, commit
 fa8d46a) has no equivalent for. It answers the round-I verdict ("the texturing was a big miss") and the user's detail
 notes: darker, cooler flecks and pebbles in concrete; more saturation variety; 1 cm pits; paint cracking; chipping and
 peeling down to concrete; rust runs down vertical rails; dark old rust beside bright fresh rust; bare metal around rust;
@@ -316,7 +316,7 @@ At 1080p with a 90° horizontal field of view, one pixel spans d/960 m at distan
 
 ## 11. Recommendations for our skills and generator
 
-Ranked. Gate rules go into `scripts/weathering/weather_rules.json`, which `rules_to_md.py` renders into
+Ranked. Gate rules go into `examples/danchi/weathering/generator/weather_rules.json`, which `rules_to_md.py` renders into
 `procedural-materials/references/weathering-rules.md`. All numbers are [I] until they are calibrated on the photos.
 
 | # | Finding | Why it matters | Concrete change | Skill file | Sources |
@@ -391,7 +391,7 @@ Ranked. Gate rules go into `scripts/weathering/weather_rules.json`, which `rules
 40. Paint peeling: intercoat against substrate failure (weak secondary guides; snippet) — https://compositepaint.pages.dev/fix/peeling-paint ; https://www.pcimag.com/blogs/14-pci-blog/post/107180-how-to-fix-common-paint-problems-on-historic-buildings
 41. Fab, Megascans concrete listings: texel density and scan area (snippet) — https://fab.com/listings/a44f9d31-288d-410e-9194-d9f74b89a609 ; https://www.fab.com/listings/9a58e2ab-22c2-4985-bcfd-fafb19ba323a
 
-Repo files read at fa8d46a: `scripts/weathering/` (`weather_fields.py`, `wx_hires.py`, `wx_detail.py`, `material.py`,
+Repo files read at fa8d46a: `examples/danchi/weathering/generator/` (`weather_fields.py`, `wx_hires.py`, `wx_detail.py`, `material.py`,
 `wx_export.py`, `README.md`), `examples/danchi/weathering/crop_capture.py`, the three skills and their references, and
 the research notes named in the text.
 
