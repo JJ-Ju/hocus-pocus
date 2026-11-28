@@ -17,7 +17,7 @@ generator for a game, and did not mention the skill.
 - **It followed the phases in order.** It went brief, metrics, de-risk spike, plan, greybox
   contact sheet, kit detail (most-used pieces first), variation sheet, materials,
   water-driven weathering, LODs with a measured brightness match, collision, HDA,
-  fresh-scene install test, then evidence. Its log is `29-logs-danchi.md`.
+  fresh-scene install test, then evidence. Its log is `../../../examples/danchi/docs/review/29-logs-danchi.md`.
 - **The plan was points with attributes, the pieces were 14 separate kit wrangles**, and
   placement was Copy to Points. Connective geometry (plinth, end walls, roof) was generated
   outright. The end-wall numbers used the Font SOP.
@@ -30,10 +30,10 @@ generator for a game, and did not mention the skill.
 | LOD0 / LOD1 / LOD2 triangles, default block | 32,410 / 6,618 / 438 |
 | LOD0, worst case (14 floors × 16 bays) | 168,600 |
 
-![greybox gate](../evidence/danchi/00_greybox_gate.jpg)
-![estate](../evidence/danchi/01_estate_day.jpg)
-![close-up](../evidence/danchi/03_closeup_balconies.jpg)
-![variations](../evidence/danchi/07_variation_9up.jpg)
+![greybox gate](../../../examples/danchi/docs/evidence/danchi/00_greybox_gate.jpg)
+![estate](../../../examples/danchi/docs/evidence/danchi/01_estate_day.jpg)
+![close-up](../../../examples/danchi/docs/evidence/danchi/03_closeup_balconies.jpg)
+![variations](../../../examples/danchi/docs/evidence/danchi/07_variation_9up.jpg)
 
 Most of the 16 `houdini_python` calls were deliberate. They covered a script that wired
 about 80 MaterialX connections, checks of node availability, winding and triangle counts,

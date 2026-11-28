@@ -54,7 +54,7 @@ Report 25 is the 2.0 scorecard (`CHANGELOG.md` 2.0.0). Reports 26 to 28 are the 
 evaluations (`plan-2.1.md`): the neo_tower dogfood, the portability audit and the same
 generator brief run on 2.0.0 and on 2.1; `CHANGELOG.md` 2.1.0 lists what was fixed.
 Their images are in `evidence/neo-tower/` and `evidence/mini-tower/`. Report 29 tests the
-`procedural-assets` skill; its images are in `evidence/danchi/`.
+`procedural-assets` skill; its images are in `../../examples/danchi/docs/evidence/danchi/`.
 
 ## Other files
 
